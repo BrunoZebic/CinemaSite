@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import type { HostActionEvent } from "@/lib/chat/types";
+import { broadcastRoomEvent } from "@/lib/server/realtimeBroadcast";
 import { buildRoomBootstrap } from "@/lib/server/screenings";
 import { getSupabaseAdminClient } from "@/lib/server/supabaseAdmin";
 
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const admin = getSupabaseAdminClient();
   if (admin) {
-    await admin.from("host_actions").insert({
+    const { error: insertError } = await admin.from("host_actions").insert({
       id: event.id,
       room_slug: event.room,
       action_type: event.actionType,
@@ -106,6 +107,16 @@ export async function POST(request: NextRequest, context: RouteContext) {
       ts_unix_ms: event.ts,
       actor: event.actor,
     });
+
+    if (insertError) {
+      console.error("Failed to persist host action:", insertError.message);
+      return NextResponse.json(
+        { error: "Failed to save host action." },
+        { status: 500 },
+      );
+    }
+
+    await broadcastRoomEvent(event.room, "moderation", event);
   }
 
   return NextResponse.json({ event });

@@ -6,13 +6,9 @@ import Composer from "@/components/Chat/Composer";
 import IdentityModal from "@/components/Identity/IdentityModal";
 import { muteUser, getMutedUsers } from "@/lib/chat/moderation";
 import {
-  connectRoom,
-  disconnectRoom,
-  getChannelStatus,
-  reconnectRoom,
-  sendMessageBroadcast,
-  sendModerationBroadcast,
+  createRoomRealtimeClient,
   type ChannelHealthStatus,
+  type RoomRealtimeClient,
 } from "@/lib/chat/realtime";
 import {
   getRemainingCooldownSeconds,
@@ -68,14 +64,6 @@ function appendUniqueMessage(
   return [...current, incoming].sort((a, b) => a.ts - b.ts);
 }
 
-function createMessageId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-
-  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
 function friendlyChannelStatus(status: ChannelHealthStatus): string {
   if (status === "SUBSCRIBED") {
     return "Connected to room channel.";
@@ -125,6 +113,9 @@ export default function ChatPanel({
     useState<ChannelHealthStatus>("DISCONNECTED");
   const [reconnectAttempts, setReconnectAttempts] = useState(0);
 
+  const realtimeClientRef = useRef<RoomRealtimeClient | null>(null);
+  const hasConnectedOnceRef = useRef(false);
+  const loadMessagesRequestIdRef = useRef(0);
   const reconnectingRef = useRef(false);
   const reconnectAttemptsRef = useRef(0);
   const realtimeConfigured = hasSupabaseConfig();
@@ -198,6 +189,47 @@ export default function ChatPanel({
     }
   }, []);
 
+  const loadMessages = useCallback(async () => {
+    const requestId = ++loadMessagesRequestIdRef.current;
+    try {
+      const response = await fetch(`/api/rooms/${room}/messages?limit=100`, {
+        cache: "no-store",
+      });
+      if (!response.ok || requestId !== loadMessagesRequestIdRef.current) {
+        return;
+      }
+
+      const payload = (await response.json()) as {
+        messages?: ChatMessage[];
+        mutedSignatures?: string[];
+        removedMessageIds?: string[];
+      };
+      if (requestId !== loadMessagesRequestIdRef.current) {
+        return;
+      }
+
+      const nextMessages = Array.isArray(payload.messages)
+        ? payload.messages
+        : [];
+      const nextMutedSignatures = Array.isArray(payload.mutedSignatures)
+        ? payload.mutedSignatures.filter(
+            (signature): signature is string => typeof signature === "string",
+          )
+        : [];
+      const nextRemovedMessageIds = Array.isArray(payload.removedMessageIds)
+        ? payload.removedMessageIds.filter(
+            (messageId): messageId is string => typeof messageId === "string",
+          )
+        : [];
+
+      setHostMutedSignatures(new Set(nextMutedSignatures));
+      setRemovedMessageIds(new Set(nextRemovedMessageIds));
+      setMessages(nextMessages);
+    } catch (error) {
+      console.error(error);
+    }
+  }, [room]);
+
   const reconnectWithBackoff = useCallback(async () => {
     if (reconnectingRef.current) {
       return;
@@ -213,19 +245,25 @@ export default function ChatPanel({
 
       reconnectAttemptsRef.current += 1;
       setReconnectAttempts(reconnectAttemptsRef.current);
-      reconnectRoom();
+      realtimeClientRef.current?.reconnect();
     } finally {
       reconnectingRef.current = false;
     }
   }, []);
 
   useEffect(() => {
+    if (!realtimeClientRef.current) {
+      realtimeClientRef.current = createRoomRealtimeClient();
+    }
+    const client = realtimeClientRef.current;
+
+    hasConnectedOnceRef.current = false;
     if (!mounted || !roomScheduled || !hasAccess || !realtimeConfigured) {
-      disconnectRoom();
+      client.disconnect();
       return;
     }
 
-    connectRoom({
+    client.connect({
       room,
       onMessage: (incoming) => {
         if (incoming.room !== room) {
@@ -256,16 +294,25 @@ export default function ChatPanel({
       onHealthy: () => {
         reconnectAttemptsRef.current = 0;
         setReconnectAttempts(0);
+
+        if (!hasConnectedOnceRef.current) {
+          hasConnectedOnceRef.current = true;
+          return;
+        }
+
         void onChannelHealthy?.();
+        void loadMessages();
       },
     });
 
     return () => {
-      disconnectRoom();
+      hasConnectedOnceRef.current = false;
+      client.disconnect();
     };
   }, [
     applyModerationEvent,
     hasAccess,
+    loadMessages,
     mounted,
     onChannelHealthy,
     onChannelStatusChange,
@@ -279,33 +326,11 @@ export default function ChatPanel({
       return;
     }
 
-    let cancelled = false;
-    const loadMessages = async () => {
-      try {
-        const response = await fetch(`/api/rooms/${room}/messages?limit=100`, {
-          cache: "no-store",
-        });
-        if (!response.ok || cancelled) {
-          return;
-        }
-
-        const payload = (await response.json()) as {
-          messages?: ChatMessage[];
-        };
-        const nextMessages = Array.isArray(payload.messages)
-          ? payload.messages
-          : [];
-        setMessages(nextMessages);
-      } catch (error) {
-        console.error(error);
-      }
-    };
-
     void loadMessages();
     return () => {
-      cancelled = true;
+      loadMessagesRequestIdRef.current += 1;
     };
-  }, [hasAccess, mounted, realtimeConfigured, room, roomScheduled]);
+  }, [hasAccess, loadMessages, mounted, realtimeConfigured, roomScheduled]);
 
   useEffect(() => {
     if (!mounted || !roomScheduled || !hasAccess || !realtimeConfigured) {
@@ -313,7 +338,7 @@ export default function ChatPanel({
     }
 
     const timer = window.setInterval(() => {
-      const status = getChannelStatus();
+      const status = realtimeClientRef.current?.getStatus() ?? "DISCONNECTED";
       if (status !== "SUBSCRIBED") {
         void reconnectWithBackoff();
       }
@@ -404,17 +429,14 @@ export default function ChatPanel({
       return;
     }
 
-    const messageId = createMessageId();
     const response = await fetch(`/api/rooms/${room}/messages`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        id: messageId,
         nickname: identity.nickname,
         avatarSeed: identity.avatarSeed,
-        signature,
         text: validation.normalizedText,
       }),
     });
@@ -445,13 +467,7 @@ export default function ChatPanel({
 
     setClockMs(persistedMessage.ts);
     setMessages((current) => appendUniqueMessage(current, persistedMessage));
-
-    try {
-      await sendMessageBroadcast(room, persistedMessage);
-    } catch (error) {
-      console.error(error);
-      setNotice("Message saved, but realtime broadcast failed.");
-    }
+    setNotice(null);
   }
 
   function handleIdentitySave(nextIdentity: Identity): void {
@@ -512,11 +528,6 @@ export default function ChatPanel({
     }
 
     applyModerationEvent(payload.event);
-    try {
-      await sendModerationBroadcast(room, payload.event);
-    } catch (error) {
-      console.error(error);
-    }
     setNotice(`Host muted ${message.nickname}.`);
   }
 
@@ -551,11 +562,6 @@ export default function ChatPanel({
     }
 
     applyModerationEvent(payload.event);
-    try {
-      await sendModerationBroadcast(room, payload.event);
-    } catch (error) {
-      console.error(error);
-    }
     setNotice("Message removed by host.");
   }
 

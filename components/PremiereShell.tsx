@@ -106,9 +106,11 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
   }, [room]);
 
   const refreshServerTime = useCallback(async () => {
+    const t0 = Date.now();
     const response = await fetch("/api/time", {
       cache: "no-store",
     });
+    const t1 = Date.now();
     if (!response.ok) {
       return;
     }
@@ -116,7 +118,9 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
     if (typeof payload.serverNowUnixMs !== "number") {
       return;
     }
-    setServerOffsetMs(payload.serverNowUnixMs - Date.now());
+    const estimatedServerNow =
+      payload.serverNowUnixMs + Math.round((t1 - t0) / 2);
+    setServerOffsetMs(estimatedServerNow - t1);
   }, []);
 
   const handleChannelHealthy = useCallback(async () => {

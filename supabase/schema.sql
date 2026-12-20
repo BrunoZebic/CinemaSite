@@ -75,3 +75,9 @@ create table if not exists host_actions (
 
 create index if not exists host_actions_room_ts_idx
   on host_actions (room_slug, ts_unix_ms asc);
+
+-- Row Level Security: default deny for anon/authenticated clients;
+-- server-side API routes access these tables via service_role.
+alter table if exists screenings enable row level security;
+alter table if exists room_messages enable row level security;
+alter table if exists host_actions enable row level security;

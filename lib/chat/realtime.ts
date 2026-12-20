@@ -14,7 +14,7 @@ export type ChannelHealthStatus =
   | "CLOSED"
   | "DISCONNECTED";
 
-type ConnectRoomOptions = {
+export type ConnectRoomOptions = {
   room: string;
   onMessage: (message: ChatMessage) => void;
   onModeration: (event: HostActionEvent) => void;
@@ -22,141 +22,113 @@ type ConnectRoomOptions = {
   onHealthy?: () => void;
 };
 
-let activeChannel: RealtimeChannel | null = null;
-let activeRoom: string | null = null;
-let latestOptions: ConnectRoomOptions | null = null;
-let activeStatus: ChannelHealthStatus = "DISCONNECTED";
+export type RoomRealtimeClient = {
+  connect: (options: ConnectRoomOptions) => void;
+  reconnect: () => void;
+  disconnect: () => void;
+  getStatus: () => ChannelHealthStatus;
+};
 
-function updateStatus(
-  status: ChannelHealthStatus,
-  options: ConnectRoomOptions | null,
-) {
-  activeStatus = status;
-  options?.onStatusChange?.(status);
-}
+export function createRoomRealtimeClient(): RoomRealtimeClient {
+  let activeChannel: RealtimeChannel | null = null;
+  let latestOptions: ConnectRoomOptions | null = null;
+  let activeStatus: ChannelHealthStatus = "DISCONNECTED";
 
-export function getChannelStatus(): ChannelHealthStatus {
-  return activeStatus;
-}
-
-export function connectRoom(options: ConnectRoomOptions): void {
-  disconnectRoom();
-  latestOptions = options;
-
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    updateStatus("DISCONNECTED", options);
-    return;
+  function updateStatus(
+    status: ChannelHealthStatus,
+    options: ConnectRoomOptions | null,
+  ) {
+    activeStatus = status;
+    options?.onStatusChange?.(status);
   }
 
-  const channelName = `premiere:${options.room}`;
-  const channel = supabase.channel(channelName, {
-    config: {
-      broadcast: {
-        self: true,
-      },
-    },
-  });
-
-  channel.on("broadcast", { event: "message" }, ({ payload }) => {
-    if (!isChatMessage(payload)) {
-      return;
-    }
-    options.onMessage(payload);
-  });
-
-  channel.on("broadcast", { event: "moderation" }, ({ payload }) => {
-    if (!isHostActionEvent(payload)) {
-      return;
-    }
-    options.onModeration(payload);
-  });
-
-  channel.subscribe((status) => {
-    if (status === "SUBSCRIBED") {
-      updateStatus("SUBSCRIBED", options);
-      options.onHealthy?.();
+  function disconnect(): void {
+    if (!activeChannel) {
+      activeStatus = "DISCONNECTED";
       return;
     }
 
-    if (
-      status === "CHANNEL_ERROR" ||
-      status === "TIMED_OUT" ||
-      status === "CLOSED"
-    ) {
-      updateStatus(status, options);
-      return;
-    }
-
-    updateStatus("DISCONNECTED", options);
-  });
-
-  activeChannel = channel;
-  activeRoom = options.room;
-}
-
-export function reconnectRoom(): void {
-  if (!latestOptions) {
-    return;
-  }
-
-  connectRoom(latestOptions);
-}
-
-export async function sendMessageBroadcast(
-  room: string,
-  message: ChatMessage,
-): Promise<void> {
-  if (!activeChannel || activeRoom !== room) {
-    throw new Error("Realtime channel is not connected for this room.");
-  }
-
-  const result = await activeChannel.send({
-    type: "broadcast",
-    event: "message",
-    payload: message,
-  });
-
-  if (result !== "ok") {
-    throw new Error(`Message broadcast failed (${result}).`);
-  }
-}
-
-export async function sendModerationBroadcast(
-  room: string,
-  event: HostActionEvent,
-): Promise<void> {
-  if (!activeChannel || activeRoom !== room) {
-    throw new Error("Realtime channel is not connected for this room.");
-  }
-
-  const result = await activeChannel.send({
-    type: "broadcast",
-    event: "moderation",
-    payload: event,
-  });
-
-  if (result !== "ok") {
-    throw new Error(`Moderation broadcast failed (${result}).`);
-  }
-}
-
-export function disconnectRoom(): void {
-  if (!activeChannel) {
+    const channel = activeChannel;
+    activeChannel = null;
     activeStatus = "DISCONNECTED";
-    return;
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      void channel.unsubscribe();
+      return;
+    }
+
+    void supabase.removeChannel(channel);
   }
 
-  const channel = activeChannel;
-  activeChannel = null;
-  activeRoom = null;
-  activeStatus = "DISCONNECTED";
+  function connect(options: ConnectRoomOptions): void {
+    disconnect();
+    latestOptions = options;
 
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    void channel.unsubscribe();
-    return;
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      updateStatus("DISCONNECTED", options);
+      return;
+    }
+
+    const channelName = `premiere:${options.room}`;
+    const channel = supabase.channel(channelName);
+    activeChannel = channel;
+
+    channel.on("broadcast", { event: "message" }, ({ payload }) => {
+      if (activeChannel !== channel || !isChatMessage(payload)) {
+        return;
+      }
+      options.onMessage(payload);
+    });
+
+    channel.on("broadcast", { event: "moderation" }, ({ payload }) => {
+      if (activeChannel !== channel || !isHostActionEvent(payload)) {
+        return;
+      }
+      options.onModeration(payload);
+    });
+
+    channel.subscribe((status) => {
+      if (activeChannel !== channel) {
+        return;
+      }
+
+      if (status === "SUBSCRIBED") {
+        updateStatus("SUBSCRIBED", options);
+        options.onHealthy?.();
+        return;
+      }
+
+      if (
+        status === "CHANNEL_ERROR" ||
+        status === "TIMED_OUT" ||
+        status === "CLOSED"
+      ) {
+        updateStatus(status, options);
+        return;
+      }
+
+      updateStatus("DISCONNECTED", options);
+    });
   }
 
-  void supabase.removeChannel(channel);
+  function reconnect(): void {
+    if (!latestOptions) {
+      return;
+    }
+
+    connect(latestOptions);
+  }
+
+  function getStatus(): ChannelHealthStatus {
+    return activeStatus;
+  }
+
+  return {
+    connect,
+    reconnect,
+    disconnect,
+    getStatus,
+  };
 }

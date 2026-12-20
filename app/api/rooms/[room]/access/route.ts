@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getScreeningConfig, screeningRequiresInvite, sha256Hex } from "@/lib/server/screenings";
+import {
+  constantTimeHexEqual,
+  getScreeningConfig,
+  screeningRequiresInvite,
+  sha256Hex,
+} from "@/lib/server/screenings";
 import {
   createCookieConfig,
   createRoomAccessToken,
@@ -48,7 +53,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const expectedHash = screening.inviteCodeHash ?? "";
   const providedHash = sha256Hex(inviteCode);
-  if (providedHash !== expectedHash) {
+  if (!constantTimeHexEqual(providedHash, expectedHash)) {
     return NextResponse.json({ error: "Invalid invite code." }, { status: 403 });
   }
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  constantTimeHexEqual,
   getScreeningConfig,
   screeningHasHostPassphrase,
   sha256Hex,
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const expectedHash = screening.hostPassphraseHash ?? "";
   const providedHash = sha256Hex(passphrase);
-  if (providedHash !== expectedHash) {
+  if (!constantTimeHexEqual(providedHash, expectedHash)) {
     return NextResponse.json(
       { error: "Invalid host passphrase." },
       { status: 403 },

@@ -1,9 +1,10 @@
-import { createHash } from "crypto";
+import { createHash, timingSafeEqual } from "crypto";
 import { getFallbackScreening } from "@/lib/premiereConfig";
 import { computePremierePhase, isChatOpenForPhase } from "@/lib/premiere/phase";
 import type { RoomBootstrap, ScreeningConfig } from "@/lib/premiere/types";
 import {
   hasValidAccessCookie,
+  hasValidHostCookie,
   getAccessCookieName,
   getHostCookieName,
 } from "@/lib/server/session";
@@ -68,6 +69,22 @@ function mapScreening(row: ScreeningRow): ScreeningConfig {
 
 export function sha256Hex(value: string): string {
   return createHash("sha256").update(value).digest("hex");
+}
+
+export function constantTimeHexEqual(a: string, b: string): boolean {
+  const normalizedA = a.trim().toLowerCase();
+  const normalizedB = b.trim().toLowerCase();
+  if (!normalizedA || !normalizedB) {
+    return false;
+  }
+
+  const bufferA = Buffer.from(normalizedA, "utf8");
+  const bufferB = Buffer.from(normalizedB, "utf8");
+  if (bufferA.length !== bufferB.length) {
+    return false;
+  }
+
+  return timingSafeEqual(bufferA, bufferB);
 }
 
 export async function getScreeningConfig(
@@ -143,14 +160,29 @@ function isAdvancedBunnyTokenMode(): boolean {
   return mode === "advanced";
 }
 
-function sanitizeScreeningForClient(screening: ScreeningConfig): ScreeningConfig {
-  return {
-    ...screening,
+export function sanitizeScreeningForClient(
+  screening: ScreeningConfig,
+): ScreeningConfig {
+  const sanitized: ScreeningConfig = {
+    roomSlug: screening.roomSlug,
+    title: screening.title,
+    premiereStartUnixMs: screening.premiereStartUnixMs,
+    filmDurationSec: screening.filmDurationSec,
+    silenceDurationSec: screening.silenceDurationSec,
+    discussionDurationMin: screening.discussionDurationMin,
+    slowModeSeconds: screening.slowModeSeconds,
+    maxMessageChars: screening.maxMessageChars,
+    videoProvider: screening.videoProvider,
+    videoAssetId:
+      screening.videoProvider === "vimeo" ? screening.videoAssetId : "",
     posterImageUrl: screening.posterImageUrl ?? null,
-    videoManifestPath: null,
-    videoManifestUrl: null,
-    videoAssetId: screening.videoProvider === "vimeo" ? screening.videoAssetId : "",
   };
+
+  if (typeof screening.premiereNumber === "number") {
+    sanitized.premiereNumber = screening.premiereNumber;
+  }
+
+  return sanitized;
 }
 
 export async function buildRoomBootstrap(
@@ -186,7 +218,7 @@ export async function buildRoomBootstrap(
     ? hasValidAccessCookie(accessCookie, normalizedRoom)
     : true;
   const isHost = screeningHasHostPassphrase(screening)
-    ? hasValidAccessCookie(hostCookie, normalizedRoom)
+    ? hasValidHostCookie(hostCookie, normalizedRoom)
     : false;
 
   const phase = computePremierePhase(serverNowUnixMs, screening);

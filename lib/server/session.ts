@@ -5,8 +5,11 @@ const ACCESS_COOKIE_PREFIX = "premiere_access_";
 const HOST_COOKIE_PREFIX = "premiere_host_";
 const COOKIE_LIFETIME_SECONDS = 12 * 60 * 60;
 
+export type SessionRole = "access" | "host";
+
 type SignedPayload = {
   room: string;
+  role: SessionRole;
   exp: number;
 };
 
@@ -45,6 +48,7 @@ function decodePayload(encoded: string): SignedPayload | null {
     const parsed = JSON.parse(decoded) as Partial<SignedPayload>;
     if (
       typeof parsed.room !== "string" ||
+      (parsed.role !== "access" && parsed.role !== "host") ||
       typeof parsed.exp !== "number" ||
       !Number.isFinite(parsed.exp)
     ) {
@@ -52,6 +56,7 @@ function decodePayload(encoded: string): SignedPayload | null {
     }
     return {
       room: sanitizeRoom(parsed.room),
+      role: parsed.role,
       exp: parsed.exp,
     };
   } catch {
@@ -64,8 +69,17 @@ function buildToken(payload: SignedPayload): string {
   return `${encoded}.${sign(encoded)}`;
 }
 
-function verifyToken(token: string, room: string): boolean {
-  const [encoded, signature] = token.split(".");
+function verifyToken(
+  token: string,
+  room: string,
+  expectedRole: SessionRole,
+): boolean {
+  const parts = token.split(".");
+  if (parts.length !== 2) {
+    return false;
+  }
+
+  const [encoded, signature] = parts;
   if (!encoded || !signature) {
     return false;
   }
@@ -90,6 +104,10 @@ function verifyToken(token: string, room: string): boolean {
     return false;
   }
 
+  if (payload.role !== expectedRole) {
+    return false;
+  }
+
   return payload.exp > Date.now();
 }
 
@@ -105,17 +123,25 @@ export function getHostCookieName(room: string): string {
   return cookieName(HOST_COOKIE_PREFIX, room);
 }
 
-export function createRoomAccessToken(room: string): string {
+export function createRoomAccessToken(
+  room: string,
+  ttlMs: number = COOKIE_LIFETIME_SECONDS * 1000,
+): string {
   return buildToken({
     room: sanitizeRoom(room),
-    exp: Date.now() + COOKIE_LIFETIME_SECONDS * 1000,
+    role: "access",
+    exp: Date.now() + ttlMs,
   });
 }
 
-export function createHostToken(room: string): string {
+export function createHostToken(
+  room: string,
+  ttlMs: number = COOKIE_LIFETIME_SECONDS * 1000,
+): string {
   return buildToken({
     room: sanitizeRoom(room),
-    exp: Date.now() + COOKIE_LIFETIME_SECONDS * 1000,
+    role: "host",
+    exp: Date.now() + ttlMs,
   });
 }
 
@@ -126,7 +152,17 @@ export function hasValidAccessCookie(
   if (!cookieValue) {
     return false;
   }
-  return verifyToken(cookieValue, room);
+  return verifyToken(cookieValue, room, "access");
+}
+
+export function hasValidHostCookie(
+  cookieValue: string | undefined,
+  room: string,
+): boolean {
+  if (!cookieValue) {
+    return false;
+  }
+  return verifyToken(cookieValue, room, "host");
 }
 
 export function hasRequestRoomAccess(request: NextRequest, room: string): boolean {
@@ -136,7 +172,7 @@ export function hasRequestRoomAccess(request: NextRequest, room: string): boolea
 
 export function hasRequestHostAccess(request: NextRequest, room: string): boolean {
   const cookie = request.cookies.get(getHostCookieName(room))?.value;
-  return hasValidAccessCookie(cookie, room);
+  return hasValidHostCookie(cookie, room);
 }
 
 export function createCookieConfig(maxAgeSeconds: number = COOKIE_LIFETIME_SECONDS) {
