@@ -107,9 +107,19 @@ function hashString(value: string): number {
   return Math.abs(hash);
 }
 
+const AVATAR_PALETTE = [
+  "#DFBE86",
+  "#C7998D",
+  "#92B0A2",
+  "#A69BB8",
+  "#8FA7B8",
+  "#CC9E6E",
+  "#B6919D",
+  "#A3B08D",
+] as const;
+
 export function avatarColorFromSeed(seed: string): string {
-  const hue = hashString(seed) % 360;
-  return `hsl(${hue} 62% 45%)`;
+  return AVATAR_PALETTE[hashString(seed) % AVATAR_PALETTE.length];
 }
 
 export function identitySignature(

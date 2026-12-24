@@ -269,7 +269,7 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
 
     return (
       <div className="video-shell">
-        <h2 className="video-heading">Screen</h2>
+        <h2 className="video-heading sr-only">Screen</h2>
         {!screening ? (
           <div className="video-frame">
             <p className="video-state">
@@ -301,6 +301,10 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
             onFocusCapture={handlePlayerShellFocusCapture}
             onBlurCapture={handlePlayerShellBlurCapture}
           >
+            <div className="aperture-reg tl" aria-hidden="true" />
+            <div className="aperture-reg tr" aria-hidden="true" />
+            <div className="aperture-reg bl" aria-hidden="true" />
+            <div className="aperture-reg br" aria-hidden="true" />
             {showPlaybackSurface ? (
               <div className="video-playback-layer">
                 <video

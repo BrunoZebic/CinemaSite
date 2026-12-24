@@ -24,7 +24,10 @@ function formatRemaining(remainingMs: number): string {
   const seconds = totalSeconds % 60;
 
   const padded = (value: number) => String(value).padStart(2, "0");
-  return `${padded(days)}d ${padded(hours)}h ${padded(minutes)}m ${padded(seconds)}s`;
+  if (days > 0) {
+    return `${padded(days)}d ${padded(hours)} : ${padded(minutes)} : ${padded(seconds)}`;
+  }
+  return `${padded(hours)} : ${padded(minutes)} : ${padded(seconds)}`;
 }
 
 export default function Countdown({ targetUnixMs, label, testId }: CountdownProps) {
@@ -47,7 +50,7 @@ export default function Countdown({ targetUnixMs, label, testId }: CountdownProp
 
   const formatted = useMemo(() => {
     if (!mounted) {
-      return "--d --h --m --s";
+      return "-- : -- : --";
     }
 
     return formatRemaining(remainingMs);

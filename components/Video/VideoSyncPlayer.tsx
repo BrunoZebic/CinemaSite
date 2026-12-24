@@ -367,7 +367,7 @@ const VideoSyncPlayer = forwardRef<VideoSyncPlayerHandle, VideoSyncPlayerProps>(
 
     return (
       <div className="video-shell">
-        <h2 className="video-heading">Screen</h2>
+        <h2 className="video-heading sr-only">Screen</h2>
         {!screening ? (
           <div className="video-frame">
             <p className="video-state">This room has no active screening config.</p>
@@ -387,6 +387,10 @@ const VideoSyncPlayer = forwardRef<VideoSyncPlayerHandle, VideoSyncPlayerProps>(
             data-player-fullscreen="false"
             style={playerTransitionStyle}
           >
+            <div className="aperture-reg tl" aria-hidden="true" />
+            <div className="aperture-reg tr" aria-hidden="true" />
+            <div className="aperture-reg bl" aria-hidden="true" />
+            <div className="aperture-reg br" aria-hidden="true" />
             {showPlaybackSurface ? (
               <div className="video-playback-layer">
                 <div className="video-player-host" ref={hostRef} />
@@ -394,16 +398,19 @@ const VideoSyncPlayer = forwardRef<VideoSyncPlayerHandle, VideoSyncPlayerProps>(
             ) : null}
             {showPosterLayer ? (
               <div className="video-poster-layer">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={posterImageUrl ?? undefined}
-                  alt={`${screening.title} poster`}
-                  className="video-poster-image"
-                  data-testid="phase-poster-image"
-                />
+                <div className="gallery-mat">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={posterImageUrl ?? undefined}
+                    alt={`${screening.title} poster`}
+                    className="video-poster-image"
+                    data-testid="phase-poster-image"
+                  />
+                </div>
                 <div className="video-poster-meta">
+                  <div className="ceremony-rule" aria-hidden="true" />
                   <p className="video-poster-kicker">
-                    {phase === "DISCUSSION" ? "Discussion" : "Closed"}
+                    {phase === "DISCUSSION" ? "Plate I · Discussion" : "Plate I · Archived"}
                   </p>
                   <p className="video-poster-title">{screening.title}</p>
                 </div>
@@ -414,11 +421,12 @@ const VideoSyncPlayer = forwardRef<VideoSyncPlayerHandle, VideoSyncPlayerProps>(
               <div className="video-presentation-card" data-testid="phase-static-treatment">
                 <p className="video-presentation-kicker">
                   {phase === "DISCUSSION"
-                    ? "Discussion"
+                    ? "Plate I · Discussion"
                     : phase === "CLOSED"
-                      ? "Closed"
+                      ? "Plate I · Archived"
                       : "Screen"}
                 </p>
+                <div className="ceremony-rule" aria-hidden="true" />
                 <p className="video-presentation-title">{screening.title}</p>
                 <p className="video-state">{phaseMessage(phase)}</p>
               </div>
@@ -428,6 +436,7 @@ const VideoSyncPlayer = forwardRef<VideoSyncPlayerHandle, VideoSyncPlayerProps>(
             ) : null}
             {phase === "SILENCE" ? (
               <div className="video-blackout" data-testid="silence-blackout">
+                <span className="silence-roman">Act III</span>
                 <p>Silence</p>
               </div>
             ) : null}

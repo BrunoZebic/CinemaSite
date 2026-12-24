@@ -39,16 +39,19 @@ export default function HlsPlayerOverlays({
     <>
       {showPosterLayer ? (
         <div className="video-poster-layer">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={posterImageUrl ?? undefined}
-            alt={`${screeningTitle} poster`}
-            className="video-poster-image"
-            data-testid="phase-poster-image"
-          />
+          <div className="gallery-mat">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={posterImageUrl ?? undefined}
+              alt={`${screeningTitle} poster`}
+              className="video-poster-image"
+              data-testid="phase-poster-image"
+            />
+          </div>
           <div className="video-poster-meta">
+            <div className="ceremony-rule" aria-hidden="true" />
             <p className="video-poster-kicker">
-              {phase === "DISCUSSION" ? "Discussion" : "Closed"}
+              {phase === "DISCUSSION" ? "Plate I · Discussion" : "Plate I · Archived"}
             </p>
             <p className="video-poster-title">{screeningTitle}</p>
           </div>
@@ -59,13 +62,14 @@ export default function HlsPlayerOverlays({
         <div className="video-presentation-card" data-testid="phase-static-treatment">
           <p className="video-presentation-kicker">
             {phase === "DISCUSSION"
-              ? "Discussion"
+              ? "Plate I · Discussion"
               : phase === "CLOSED"
-                ? "Closed"
+                ? "Plate I · Archived"
                 : phase === "SILENCE"
-                  ? "Silence"
+                  ? "Act III · Silence"
                   : "Screen"}
           </p>
+          <div className="ceremony-rule" aria-hidden="true" />
           <p className="video-presentation-title">{screeningTitle}</p>
           <p className="video-state">
             {phasePresentationMessage(phase, playbackConfigError)}
@@ -74,6 +78,7 @@ export default function HlsPlayerOverlays({
       ) : null}
       {showSilenceBlackout ? (
         <div className="video-blackout" data-testid="silence-blackout">
+          <span className="silence-roman">Act III</span>
           <p>Silence</p>
         </div>
       ) : null}
@@ -86,31 +91,31 @@ export default function HlsPlayerOverlays({
           <button
             type="button"
             data-testid="gesture-play-cta"
-            className="video-gesture-cta"
+            className="video-gesture-cta iris-seal"
             onClick={onOverlayPlaybackTap}
             aria-label="Play"
             title="Play"
           >
-            <span className="video-gesture-rings" aria-hidden>
-              <span className="video-gesture-ring" />
-              <span className="video-gesture-ring" />
-              <span className="video-gesture-ring" />
-            </span>
+            <span className="iris-outer-ring" aria-hidden="true" />
+            <span className="iris-dashed-ring" aria-hidden="true" />
+            <span className="iris-aperture-blades" aria-hidden="true" />
             <svg
               className="video-gesture-icon"
-              viewBox="0 0 20 20"
+              viewBox="0 0 24 24"
               aria-hidden="true"
               focusable="false"
             >
-              <path d="M7 5.2L15 10L7 14.8V5.2Z" fill="currentColor" />
+              <path d="M8.5 6.25L18 12L8.5 17.75V6.25Z" fill="currentColor" />
             </svg>
           </button>
         </div>
       ) : null}
       {showWaitingLobbyOverlay ? (
         <div className="video-waiting-lobby" data-testid="waiting-lobby-overlay">
-          <p className="video-waiting-title">Waiting...</p>
-          <p className="video-waiting-copy">Starts soon</p>
+          <span className="ceremony-roman">Act I · Curtain</span>
+          <div className="ceremony-rule" aria-hidden="true" />
+          <p className="video-waiting-title">Waiting for Curtain</p>
+          <p className="video-waiting-copy">House lights dim shortly</p>
         </div>
       ) : null}
       {showRecoveryOverlay ? (

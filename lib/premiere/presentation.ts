@@ -1,8 +1,7 @@
 import type { PremierePhase } from "@/lib/premiere/types";
 
-export const ROOM_PHASE_TRANSITION_DURATION_MS = 650;
-// Intentionally exaggerated on the UI branch so phase-shift animations are easy to verify.
-export const PLAYER_PHASE_TRANSITION_DURATION_MS = 5000;
+export const ROOM_PHASE_TRANSITION_DURATION_MS = 750;
+export const PLAYER_PHASE_TRANSITION_DURATION_MS = 1400;
 
 export type PhaseVisualState = "steady" | "transitioning";
 export type PhaseTransitionKind =

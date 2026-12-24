@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import InviteGateModal from "@/components/Access/InviteGateModal";
 import HostAuthInline from "@/components/Access/HostAuthInline";
 import ChatPanel from "@/components/Chat/ChatPanel";
@@ -41,6 +49,18 @@ const roomTransitionStyle = {
   "--ritual-room-transition-duration": `${ROOM_PHASE_TRANSITION_DURATION_MS}ms`,
 } as CSSProperties;
 
+const RITUAL_ACTS: ReadonlyArray<{
+  phase: PremierePhase;
+  roman: string;
+  label: string;
+}> = [
+  { phase: "WAITING", roman: "I", label: "Waiting" },
+  { phase: "LIVE", roman: "II", label: "Live" },
+  { phase: "SILENCE", roman: "III", label: "Silence" },
+  { phase: "DISCUSSION", roman: "IV", label: "Discussion" },
+  { phase: "CLOSED", roman: "V", label: "Closed" },
+];
+
 function countdownLabelForPhase(phase: PremierePhase): string | null {
   if (phase === "WAITING") {
     return "Starts in";
@@ -57,6 +77,16 @@ function countdownLabelForPhase(phase: PremierePhase): string | null {
   return null;
 }
 
+function drawerTitleForPhase(phase: PremierePhase): string {
+  if (phase === "DISCUSSION") {
+    return "Salon Ledger";
+  }
+  if (phase === "CLOSED") {
+    return "Archived Ledger";
+  }
+  return "Whisper Margin";
+}
+
 export default function PremiereShell({ room, initialBootstrap }: PremiereShellProps) {
   const mounted = useMounted();
   const videoRef = useRef<VideoSyncPlayerHandle | null>(null);
@@ -67,6 +97,7 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
   );
   const [clockMs, setClockMs] = useState(() => Date.now());
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [desktopMarginCollapsed, setDesktopMarginCollapsed] = useState(false);
   const [syncDebugState, setSyncDebugState] = useState<VideoSyncDebugState | null>(
     null,
   );
@@ -85,6 +116,7 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
   const isHost = bootstrap.isHost;
   const chatOpen = Boolean(screening && hasAccess && isChatOpenForPhase(phase));
   const chatVisualState = chatVisualStateForPhase(phase);
+  const isMarginCollapsed = phase === "LIVE" && desktopMarginCollapsed;
   const useHlsPlayer = screening?.videoProvider === "hls";
   const { phaseVisualState, transitionKind } = usePhaseTransition(
     phase,
@@ -191,9 +223,16 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
     }
   }, [chatVisualState]);
 
+  useEffect(() => {
+    if (phase !== "LIVE") {
+      setDesktopMarginCollapsed(false);
+    }
+  }, [phase]);
+
   const roomTitle = screening ? screening.title : `Room "${room}" not scheduled`;
   const countdownTarget = screening ? getPhaseEndsAtUnixMs(phase, screening) : null;
   const countdownLabel = countdownLabelForPhase(phase);
+  const activeActIndex = RITUAL_ACTS.findIndex((act) => act.phase === phase);
 
   return (
     <div
@@ -204,22 +243,61 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
       data-transition-kind={transitionKind}
       style={roomTransitionStyle}
     >
+      <div className="hall-sconces" aria-hidden="true" />
+      <div className="hall-grain" aria-hidden="true" />
+      <div className="hall-curtain-l" aria-hidden="true" />
+      <div className="hall-curtain-r" aria-hidden="true" />
+
       <header className="premiere-header slide-in">
-        <div>
-          <p className="premiere-eyebrow">Live Cinema Premiere Room</p>
+        <div className="film-plaque">
+          <span className="plaque-no">
+            {screening?.premiereNumber
+              ? `No. ${String(screening.premiereNumber).padStart(2, "0")}`
+              : `Room · ${room}`}
+          </span>
           <h1 className="premiere-title">{roomTitle}</h1>
-          <p className="premiere-room">Room: {room}</p>
         </div>
+
+        <nav className="act-rail-steps" aria-label="Screening acts">
+          {RITUAL_ACTS.map((act, index) => {
+            const isActive = act.phase === phase;
+            const isPast = activeActIndex > index;
+            return (
+              <Fragment key={act.phase}>
+                {index > 0 ? <span className="act-sep" aria-hidden="true" /> : null}
+                <span
+                  className={`act-step${isActive ? " is-active" : ""}${
+                    isPast ? " is-past" : ""
+                  }`}
+                  title={act.label}
+                  aria-current={isActive ? "step" : undefined}
+                >
+                  {act.roman}
+                </span>
+              </Fragment>
+            );
+          })}
+          {screening ? (
+            <span
+              className={`state-badge ${badgeClassNameForPhase(phase)}`}
+              data-testid="phase-badge"
+              data-phase={phase}
+            >
+              {phase}
+            </span>
+          ) : null}
+        </nav>
+
         <div className="premiere-meta">
           {screening ? (
             <>
-              <span
-                className={`state-badge ${badgeClassNameForPhase(phase)}`}
-                data-testid="phase-badge"
-                data-phase={phase}
-              >
-                {phase}
-              </span>
+              {phase === "WAITING" ? (
+                <p className="premiere-time">
+                  {mounted
+                    ? formatUnixDateTime(screening.premiereStartUnixMs)
+                    : "Resolving local time..."}
+                </p>
+              ) : null}
               {countdownTarget && countdownLabel ? (
                 <Countdown
                   targetUnixMs={countdownTarget}
@@ -227,12 +305,6 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
                   testId="phase-countdown"
                 />
               ) : null}
-              <p className="premiere-time">
-                Starts:{" "}
-                {mounted
-                  ? formatUnixDateTime(screening.premiereStartUnixMs)
-                  : "Resolving local time..."}
-              </p>
               <HostAuthInline
                 room={room}
                 isHost={isHost}
@@ -247,7 +319,10 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
         </div>
       </header>
 
-      <div className="premiere-main">
+      <div
+        className="premiere-main"
+        data-margin-collapsed={String(isMarginCollapsed)}
+      >
         <section className="video-panel slide-in">
           {useHlsPlayer ? (
             <HlsSyncPlayer
@@ -280,13 +355,34 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
           )}
         </section>
 
+        {phase === "LIVE" && screening ? (
+          <button
+            type="button"
+            className="margin-rail-toggle"
+            aria-pressed={isMarginCollapsed}
+            aria-label={
+              isMarginCollapsed
+                ? "Show Whisper Margin"
+                : "Collapse Whisper Margin"
+            }
+            title={
+              isMarginCollapsed
+                ? "Show Whisper Margin"
+                : "Collapse Whisper Margin"
+            }
+            onClick={() => setDesktopMarginCollapsed((current) => !current)}
+          >
+            <span aria-hidden="true">{isMarginCollapsed ? "‹" : "›"}</span>
+          </button>
+        ) : null}
+
         <aside
           className={`chat-drawer ${mobileChatOpen ? "open" : ""}`}
           data-chat-visual-state={chatVisualState}
           data-chat-open={String(chatOpen)}
         >
           <div className="chat-drawer-head">
-            <h3 className="chat-drawer-title">Audience Chat</h3>
+            <h3 className="chat-drawer-title">{drawerTitleForPhase(phase)}</h3>
             <button
               className="chat-close-btn"
               type="button"

@@ -565,6 +565,20 @@ export default function ChatPanel({
     setNotice("Message removed by host.");
   }
 
+  const ledgerTitle =
+    phase === "DISCUSSION"
+      ? "Salon Ledger"
+      : phase === "CLOSED"
+        ? "Archived Ledger"
+        : "Whisper Margin";
+
+  const showConnectionWarning =
+    mounted &&
+    (!realtimeConfigured ||
+      reconnectAttempts > 0 ||
+      !hasAccess ||
+      !roomScheduled);
+
   return (
     <section
       className="chat-panel"
@@ -573,18 +587,22 @@ export default function ChatPanel({
       data-chat-phase={phase}
       data-chat-visual-state={visualState}
     >
-      <div className="chat-topline">
-        <div className="identity-pill">
-          <span className="identity-dot" aria-hidden />
-          {mounted && identity
-            ? `You are: ${identity.nickname}`
-            : "Identity required"}
+      <div className="ledger-head">
+        <div className="ledger-head-left">
+          <span
+            className={`ledger-conn-dot is-${channelStatus.toLowerCase()}`}
+            title={connectionInfo}
+            aria-label={connectionInfo}
+          />
+          <span className="ledger-title">{ledgerTitle}</span>
         </div>
-        <p className="philosophy-note">
-          No emails. No tracking. Just cinema together.
-        </p>
+        <span className="ledger-presence">
+          {mounted && identity ? `Seated · ${identity.nickname}` : "Unseated"}
+        </span>
       </div>
-      <p className="chat-status">{connectionInfo}</p>
+      {showConnectionWarning ? (
+        <p className="chat-status warn">{connectionInfo}</p>
+      ) : null}
       {notice ? <p className="chat-status warn">{notice}</p> : null}
       <MessageList
         messages={visibleMessages}

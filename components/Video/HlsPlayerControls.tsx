@@ -1,13 +1,8 @@
 "use client";
 
-import {
-  ClosedCaptionsIcon,
-  FullscreenEnterIcon,
-  FullscreenExitIcon,
-  VolumeMutedIcon,
-  VolumeOnIcon,
-} from "@/components/PremiereControlIcons";
 import type { PremierePhase } from "@/lib/premiere/types";
+
+const FADER_TICKS = 16;
 
 type HlsPlayerControlsProps = {
   phase: PremierePhase;
@@ -50,61 +45,85 @@ export default function HlsPlayerControls({
     return null;
   }
 
+  const effectiveVolume = isMuted ? 0 : volume;
+  const litTicks = Math.round(effectiveVolume * FADER_TICKS);
+
   return (
     <>
       <div className="video-controls">
-        <button
-          type="button"
-          className={`player-icon-button${!isMuted ? " is-active" : ""}`}
-          aria-label={isMuted ? "Unmute" : "Mute"}
-          title={isMuted ? "Unmute" : "Mute"}
-          onClick={() => {
-            onRevealChrome();
-            onToggleMute();
-          }}
-        >
-          {isMuted ? (
-            <VolumeMutedIcon className="ui-icon" />
-          ) : (
-            <VolumeOnIcon className="ui-icon" />
-          )}
-        </button>
-        <label className="volume-control">
-          <input
-            type="range"
-            aria-label="Volume"
-            min={0}
-            max={1}
-            step={0.01}
-            value={isMuted ? 0 : volume}
-            onChange={(event) => {
+        <div className="bench-group">
+          <button
+            type="button"
+            className={`bench-cmd${!isMuted ? " is-active" : ""}`}
+            aria-label={isMuted ? "Unmute" : "Mute"}
+            title={isMuted ? "Unmute" : "Mute"}
+            onClick={() => {
               onRevealChrome();
-              onVolumeChange(Number(event.currentTarget.value));
+              onToggleMute();
             }}
-          />
-        </label>
-        <div className="video-controls-actions-right">
-          {hasSubtitleTrack && phase !== "SILENCE" ? (
-            <button
-              type="button"
-              className={`player-icon-button subtitle-toggle-btn${
-                subtitlesEnabled ? " active" : ""
-              }`}
-              data-testid="subtitle-toggle"
-              aria-label={subtitlesEnabled ? "Disable captions" : "Enable captions"}
-              aria-pressed={subtitlesEnabled}
-              title={subtitlesEnabled ? "Disable captions" : "Enable captions"}
-              onClick={() => {
+          >
+            {isMuted ? "Muted" : "Sound"}
+          </button>
+          <div className="optical-fader">
+            {Array.from({ length: FADER_TICKS }, (_, index) => {
+              const tickNumber = index + 1;
+              const isLit = tickNumber <= litTicks;
+              const isMajor = tickNumber % 4 === 0;
+              return (
+                <span
+                  key={tickNumber}
+                  aria-hidden="true"
+                  data-lit={String(isLit)}
+                  className={`fader-tick${isLit ? " is-lit" : ""}${
+                    isMajor ? " is-major" : ""
+                  }`}
+                  onClick={() => {
+                    onRevealChrome();
+                    onVolumeChange(tickNumber / FADER_TICKS);
+                  }}
+                />
+              );
+            })}
+            <input
+              type="range"
+              className="optical-fader-input"
+              aria-label="Volume"
+              min={0}
+              max={1}
+              step={0.01}
+              value={effectiveVolume}
+              onChange={(event) => {
                 onRevealChrome();
-                onSubtitleToggle();
+                onVolumeChange(Number(event.currentTarget.value));
               }}
-            >
-              <ClosedCaptionsIcon className="ui-icon" />
-            </button>
+            />
+          </div>
+        </div>
+        <div className="video-controls-actions-right bench-group">
+          {hasSubtitleTrack && phase !== "SILENCE" ? (
+            <>
+              <button
+                type="button"
+                className={`bench-cmd subtitle-toggle-btn${
+                  subtitlesEnabled ? " active" : ""
+                }`}
+                data-testid="subtitle-toggle"
+                aria-label={subtitlesEnabled ? "Disable captions" : "Enable captions"}
+                aria-pressed={subtitlesEnabled}
+                title={subtitlesEnabled ? "Disable captions" : "Enable captions"}
+                onClick={() => {
+                  onRevealChrome();
+                  onSubtitleToggle();
+                }}
+              >
+                Captions
+              </button>
+              <span className="bench-div" aria-hidden="true" />
+            </>
           ) : null}
           <button
             type="button"
-            className="player-icon-button"
+            className="bench-cmd"
             data-testid="fullscreen-toggle"
             aria-label={isPresentationFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
             title={isPresentationFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
@@ -113,11 +132,7 @@ export default function HlsPlayerControls({
               onFullscreen();
             }}
           >
-            {isPresentationFullscreen ? (
-              <FullscreenExitIcon className="ui-icon" />
-            ) : (
-              <FullscreenEnterIcon className="ui-icon" />
-            )}
+            {isPresentationFullscreen ? "Exit" : "Full"}
           </button>
         </div>
       </div>

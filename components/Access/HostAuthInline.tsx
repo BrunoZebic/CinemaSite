@@ -8,6 +8,32 @@ type HostAuthInlineProps = {
   onSuccess: () => Promise<void> | void;
 };
 
+function KeyIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle
+        cx="5.25"
+        cy="8"
+        r="2.75"
+        stroke="currentColor"
+        strokeWidth="1.25"
+      />
+      <path
+        d="M8 8h6M11.5 8v2.25M13.5 8v1.6"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export default function HostAuthInline({
   room,
   isHost,
@@ -19,7 +45,12 @@ export default function HostAuthInline({
   const [submitting, setSubmitting] = useState(false);
 
   if (isHost) {
-    return <p className="premiere-time">Host controls enabled</p>;
+    return (
+      <span className="host-active-mark" title="Host controls enabled">
+        <KeyIcon className="usher-key-icon" />
+        <span>Host</span>
+      </span>
+    );
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -59,27 +90,37 @@ export default function HostAuthInline({
   return (
     <div className="host-auth-box">
       <button
-        className="message-action"
+        className={`usher-trigger${open ? " is-open" : ""}`}
         type="button"
-        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+        aria-label={open ? "Close host unlock" : "Unlock host controls"}
+        onClick={() => {
+          setOpen((current) => !current);
+          setError(null);
+        }}
       >
-        {open ? "Cancel Host Unlock" : "Unlock Host Controls"}
+        <KeyIcon className="usher-key-icon" />
+        <span>Host</span>
       </button>
       {open ? (
-        <form className="host-auth-form" onSubmit={handleSubmit}>
-          <input
-            className="identity-input"
-            type="password"
-            value={passphrase}
-            onChange={(event) => setPassphrase(event.target.value)}
-            placeholder="Host passphrase"
-            disabled={submitting}
-          />
-          {error ? <p className="identity-error">{error}</p> : null}
-          <button className="identity-submit" type="submit" disabled={submitting}>
-            {submitting ? "Checking..." : "Enable"}
-          </button>
-        </form>
+        <div className="host-auth-popover">
+          <form className="host-auth-form" onSubmit={handleSubmit}>
+            <input
+              className="identity-input"
+              type="password"
+              value={passphrase}
+              onChange={(event) => setPassphrase(event.target.value)}
+              placeholder="Host passphrase"
+              aria-label="Host passphrase"
+              autoFocus
+              disabled={submitting}
+            />
+            {error ? <p className="identity-error">{error}</p> : null}
+            <button className="ticket-admit" type="submit" disabled={submitting}>
+              {submitting ? "Checking..." : "Unlock"}
+            </button>
+          </form>
+        </div>
       ) : null}
     </div>
   );

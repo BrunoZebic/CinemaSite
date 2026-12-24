@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces, Space_Grotesk } from "next/font/google";
+import { Fraunces, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 const headingFont = Fraunces({
@@ -7,8 +7,13 @@ const headingFont = Fraunces({
   subsets: ["latin"],
 });
 
-const bodyFont = Space_Grotesk({
+const bodyFont = Inter({
   variable: "--font-body",
+  subsets: ["latin"],
+});
+
+const monoFont = JetBrains_Mono({
+  variable: "--font-mono",
   subsets: ["latin"],
 });
 
@@ -24,7 +29,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${headingFont.variable} ${bodyFont.variable}`}>
+      <body
+        className={`${headingFont.variable} ${bodyFont.variable} ${monoFont.variable}`}
+      >
         {children}
       </body>
     </html>

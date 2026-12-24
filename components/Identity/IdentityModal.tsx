@@ -45,15 +45,19 @@ export default function IdentityModal({ open, onSave }: IdentityModalProps) {
     <>
       <div className="identity-backdrop" />
       <div className="identity-modal">
-        <div className="identity-card slide-in">
-          <h2 className="identity-title">Choose your premiere identity</h2>
-          <p className="identity-copy">
-            Name first, then speak.
-            <br />
-            No emails. No tracking. Just cinema together.
+        <div className="seating-card slide-in">
+          <div className="aperture-reg tl" aria-hidden="true" />
+          <div className="aperture-reg tr" aria-hidden="true" />
+          <div className="aperture-reg bl" aria-hidden="true" />
+          <div className="aperture-reg br" aria-hidden="true" />
+          <p className="ticket-eyebrow">Programme Seating</p>
+          <h2 className="ticket-title">Sign the Ledger</h2>
+          <p className="ticket-copy">
+            Name first, then speak. No accounts, no profiles — only the
+            evening&apos;s audience.
           </p>
           <form onSubmit={handleSubmit}>
-            <label className="identity-field">
+            <label className="ticket-field">
               <span className="identity-label">Nickname</span>
               <input
                 data-testid="identity-nickname-input"
@@ -69,10 +73,10 @@ export default function IdentityModal({ open, onSave }: IdentityModalProps) {
             {error ? <p className="identity-error">{error}</p> : null}
             <button
               data-testid="identity-submit"
-              className="identity-submit"
+              className="ticket-admit"
               type="submit"
             >
-              Enter Premiere
+              Take Your Seat
             </button>
           </form>
         </div>

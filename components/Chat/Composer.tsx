@@ -3,7 +3,9 @@
 import {
   type FormEvent,
   type KeyboardEvent,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -24,16 +26,36 @@ export default function Composer({
 }: ComposerProps) {
   const [draft, setDraft] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const normalized = useMemo(() => draft.replace(/\s+/g, " ").trim(), [draft]);
   const overLimit = normalized.length > maxChars;
   const sendDisabled =
     disabled || isSending || overLimit || !normalized || cooldownSeconds > 0;
 
+  const charRatio = Math.min(
+    100,
+    (normalized.length / Math.max(1, maxChars)) * 100,
+  );
+  const gaugeWidth =
+    cooldownSeconds > 0
+      ? Math.min(100, Math.max(8, (cooldownSeconds / 60) * 100))
+      : charRatio;
+
   const statusText =
     cooldownSeconds > 0
-      ? `Send available in ${cooldownSeconds}s`
+      ? `Next note in ${cooldownSeconds}s`
       : helperText ?? `${normalized.length}/${maxChars}`;
+
+  useEffect(() => {
+    const element = textareaRef.current;
+    if (!element) {
+      return;
+    }
+
+    element.style.height = "auto";
+    element.style.height = `${Math.min(element.scrollHeight, 96)}px`;
+  }, [draft]);
 
   async function submit() {
     if (sendDisabled) {
@@ -63,22 +85,38 @@ export default function Composer({
 
   return (
     <form className="composer" onSubmit={handleSubmit}>
-      <textarea
-        data-testid="chat-composer-input"
-        className="composer-input"
-        maxLength={maxChars + 40}
-        placeholder="Speak to the room..."
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={handleKeyDown}
-        disabled={disabled || isSending}
-      />
-      <div className="composer-row">
-        <p className="composer-meta">{statusText}</p>
-        <button className="composer-send" type="submit" disabled={sendDisabled}>
-          Send
+      <div className="composer-baseline">
+        <textarea
+          ref={textareaRef}
+          data-testid="chat-composer-input"
+          className="composer-input"
+          rows={1}
+          maxLength={maxChars + 40}
+          placeholder="Leave a quiet note..."
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={handleKeyDown}
+          disabled={disabled || isSending}
+        />
+        <button
+          className="composer-send"
+          type="submit"
+          disabled={sendDisabled}
+          aria-label="Send message"
+          title="Send"
+        >
+          ↵
         </button>
       </div>
+      <div className="ink-gauge" aria-hidden="true">
+        <span
+          className={`ink-gauge-fill${overLimit ? " is-over" : ""}${
+            cooldownSeconds > 0 ? " is-cooldown" : ""
+          }`}
+          style={{ width: `${gaugeWidth}%` }}
+        />
+      </div>
+      <p className="composer-meta">{statusText}</p>
     </form>
   );
 }

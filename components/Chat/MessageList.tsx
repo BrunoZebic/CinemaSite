@@ -1,7 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { avatarColorFromSeed, getInitials, identitySignature } from "@/lib/identity";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { avatarColorFromSeed, identitySignature } from "@/lib/identity";
 import type { ChatMessage } from "@/lib/chat/types";
 
 const BOTTOM_THRESHOLD_PX = 48;
@@ -16,57 +22,11 @@ type MessageListProps = {
   isHost: boolean;
 };
 
-type ActionIconKind = "report" | "mute" | "hostMute" | "remove";
-
 function messageSignature(message: ChatMessage): string {
   return identitySignature({
     nickname: message.nickname,
     avatarSeed: message.avatarSeed,
   });
-}
-
-function ActionIcon({ kind }: { kind: ActionIconKind }) {
-  if (kind === "report") {
-    return (
-      <svg viewBox="0 0 24 24" aria-hidden>
-        <path
-          fill="currentColor"
-          d="M6 3h10l-1 4 1 4H8v10H6V3Zm2 2v4h5.4l-.5-2 .5-2H8Z"
-        />
-      </svg>
-    );
-  }
-
-  if (kind === "mute") {
-    return (
-      <svg viewBox="0 0 24 24" aria-hidden>
-        <path
-          fill="currentColor"
-          d="M14 5 9 9H5v6h4l5 4V5Zm5.7 3.3-1.4 1.4L20.6 12l-2.3 2.3 1.4 1.4 2.3-2.3 2.3 2.3 1.4-1.4-2.3-2.3 2.3-2.3-1.4-1.4-2.3 2.3-2.3-2.3Z"
-        />
-      </svg>
-    );
-  }
-
-  if (kind === "hostMute") {
-    return (
-      <svg viewBox="0 0 24 24" aria-hidden>
-        <path
-          fill="currentColor"
-          d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm0 2.2 6 2.2v4.6c0 4-2.6 7.9-6 9-3.4-1.1-6-5-6-9V6.4l6-2.2Zm-2.7 4.5L8 10l2.1 2.1L8 14.2l1.3 1.3 2.1-2.1 2.1 2.1 1.3-1.3-2.1-2.1 2.1-2.1-1.3-1.3-2.1 2.1L9.3 8.7Z"
-        />
-      </svg>
-    );
-  }
-
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden>
-      <path
-        fill="currentColor"
-        d="M9 3h6l1 2h4v2H4V5h4l1-2Zm1 6h2v8h-2V9Zm4 0h2v8h-2V9ZM6 9h2v8H6V9Zm1 12h10a2 2 0 0 0 2-2V8H5v11a2 2 0 0 0 2 2Z"
-      />
-    </svg>
-  );
 }
 
 function isNearBottom(listElement: HTMLUListElement): boolean {
@@ -184,7 +144,9 @@ export default function MessageList({
 
   const handleListScroll = useCallback(() => {
     const nearBottom = evaluateNearBottom();
-    setIsNearBottomState((current) => (current === nearBottom ? current : nearBottom));
+    setIsNearBottomState((current) =>
+      current === nearBottom ? current : nearBottom,
+    );
 
     if (nearBottom) {
       setUserPinnedToBottom((current) => (current ? current : true));
@@ -206,9 +168,9 @@ export default function MessageList({
     return (
       <div className="message-list-shell">
         <div className="message-empty">
-          Chat opens quietly.
+          The margin is quiet.
           <br />
-          Be the first to speak.
+          Leave the first note.
         </div>
       </div>
     );
@@ -220,70 +182,67 @@ export default function MessageList({
         {messages.map((message) => {
           const signature = messageSignature(message);
           const isSelf = currentUserSignature === signature;
+          const speakerStyle = {
+            "--speaker-tone": avatarColorFromSeed(message.avatarSeed),
+          } as CSSProperties;
 
           return (
-            <li className="message-item" key={message.id}>
-              <div
-                className="message-avatar"
-                style={{ backgroundColor: avatarColorFromSeed(message.avatarSeed) }}
-                aria-hidden
-              >
-                {getInitials(message.nickname)}
-              </div>
+            <li className="message-item" key={message.id} style={speakerStyle}>
               <article className="message-body">
                 <div className="message-meta">
                   <span className="message-name">{message.nickname}</span>
                   <div className="message-meta-right">
-                    <span className="message-time">
-                      {new Date(message.ts).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
                     <div className="message-actions-inline" role="group">
                       <button
-                        className="message-action-icon"
+                        className="message-action-text"
                         type="button"
                         onClick={() => onReport(message)}
                         aria-label={`Report message from ${message.nickname}`}
                         title="Report"
                       >
-                        <ActionIcon kind="report" />
+                        flag
                       </button>
                       {!isSelf ? (
                         <button
-                          className="message-action-icon"
+                          className="message-action-text"
                           type="button"
                           onClick={() => onMute(message)}
                           aria-label={`Mute ${message.nickname}`}
                           title="Mute"
                         >
-                          <ActionIcon kind="mute" />
+                          mute
                         </button>
                       ) : null}
                       {isHost && !isSelf ? (
                         <button
-                          className="message-action-icon"
+                          className="message-action-text"
                           type="button"
                           onClick={() => onHostMute(message)}
                           aria-label={`Host mute ${message.nickname}`}
                           title="Host Mute"
                         >
-                          <ActionIcon kind="hostMute" />
+                          host mute
                         </button>
                       ) : null}
                       {isHost ? (
                         <button
-                          className="message-action-icon danger"
+                          className="message-action-text danger"
                           type="button"
                           onClick={() => onHostRemove(message)}
                           aria-label="Remove message"
                           title="Remove"
                         >
-                          <ActionIcon kind="remove" />
+                          remove
                         </button>
                       ) : null}
                     </div>
+                    <span className="message-time">
+                      {new Date(message.ts).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: false,
+                      })}
+                    </span>
                   </div>
                 </div>
                 <p className="message-text">{message.text}</p>
@@ -299,7 +258,7 @@ export default function MessageList({
           type="button"
           onClick={handleJumpToLatest}
         >
-          Jump to latest (+{pendingNewCount})
+          New notes below (+{pendingNewCount})
         </button>
       ) : null}
     </div>
