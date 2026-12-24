@@ -1868,6 +1868,14 @@ a {
   line-height: 1.5;
 }
 
+.message-item.is-self .message-text {
+  font-family: var(--font-handwriting), Georgia, cursive;
+  font-size: 1.24rem;
+  line-height: 1.38;
+  letter-spacing: 0.01em;
+  color: #F4E6CE;
+}
+
 .message-jump-latest {
   position: absolute;
   right: 0.35rem;
@@ -1926,19 +1934,21 @@ a {
   border: none;
   border-radius: 0;
   background: transparent;
-  color: var(--ivory);
-  padding: 0.38rem 0;
-  font: inherit;
-  font-size: 0.87rem;
-  line-height: 1.45;
-  min-height: 2rem;
-  max-height: 6rem;
+  color: #F4E6CE;
+  padding: 0.28rem 0 0.16rem;
+  font-family: var(--font-handwriting), Georgia, cursive;
+  font-size: 1.32rem;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  min-height: 2.15rem;
+  max-height: 6.5rem;
   overflow-y: auto;
 }
 
 .composer-input::placeholder {
-  color: rgba(157, 134, 142, 0.54);
-  font-style: italic;
+  color: rgba(186, 161, 152, 0.52);
+  font-family: var(--font-handwriting), Georgia, cursive;
+  font-size: 1.26rem;
 }
 
 .composer-input:focus {
@@ -2047,70 +2057,277 @@ a {
 
 .admission-ticket {
   position: relative;
-  width: min(560px, 100%);
+  width: min(600px, 100%);
   display: grid;
-  grid-template-columns: 1fr 122px;
-  background: linear-gradient(155deg, #1E0E15 0%, #11060B 100%);
-  border: 1px solid var(--hairline-strong);
-  box-shadow: 0 34px 76px rgba(0, 0, 0, 0.78);
+  grid-template-columns: 1fr 132px;
+  color: #2A1916;
+  background:
+    radial-gradient(120% 90% at 12% 8%, rgba(255, 250, 236, 0.65) 0%, transparent 55%),
+    radial-gradient(100% 100% at 92% 95%, rgba(168, 128, 84, 0.28) 0%, transparent 60%),
+    linear-gradient(155deg, #F2E6CA 0%, #E7D5AE 54%, #DCC596 100%);
+  border: 1px solid rgba(114, 74, 44, 0.65);
+  box-shadow:
+    0 34px 80px rgba(0, 0, 0, 0.86),
+    0 0 60px rgba(120, 40, 56, 0.22),
+    inset 0 0 24px rgba(124, 82, 46, 0.2);
   overflow: hidden;
+  transform: rotate(-0.45deg);
 }
 
+/* Vintage paper grain overlay on the ticket */
 .admission-ticket::before,
 .admission-ticket::after {
   content: "";
   position: absolute;
-  right: 112px;
-  width: 20px;
-  height: 20px;
+  right: 120px;
+  width: 24px;
+  height: 24px;
   border-radius: 999px;
-  background: #080406;
-  border: 1px solid var(--hairline-strong);
-  z-index: 3;
+  background: #090406;
+  border: 1px solid rgba(114, 74, 44, 0.55);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+  z-index: 4;
   pointer-events: none;
 }
 
 .admission-ticket::before {
-  top: -11px;
+  top: -13px;
 }
 
 .admission-ticket::after {
-  bottom: -11px;
+  bottom: -13px;
 }
 
 .ticket-main {
-  padding: 2rem 2rem 1.85rem;
+  padding: 0.9rem 1rem 0.9rem 0.9rem;
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+
+/* Outer left & right vintage theater punch-notches */
+.ticket-main::before {
+  content: "";
+  position: absolute;
+  left: -13px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #090406;
+  border: 1px solid rgba(114, 74, 44, 0.55);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.ticket-inner-frame {
+  border: 2px double rgba(102, 29, 43, 0.68);
+  padding: 1.25rem 1.45rem 1.2rem 1.65rem;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: rgba(255, 250, 238, 0.2);
+}
+
+.ticket-masthead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.55rem;
+  border-bottom: 1px solid rgba(102, 29, 43, 0.34);
+  color: #6B1D2C;
+}
+
+.ticket-stars {
+  font-size: 0.72rem;
+  color: #8C2A39;
+}
+
+.ticket-theater-name {
+  font-family: var(--font-heading), Georgia, serif;
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.admission-ticket .ticket-eyebrow {
+  text-align: center;
+  color: #7D5538;
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+}
+
+.admission-ticket .ticket-title {
+  text-align: center;
+  color: #211210;
+  font-size: 1.62rem;
+  margin: 0.3rem 0 0.55rem;
+  letter-spacing: 0.01em;
+}
+
+.ticket-details-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.32rem 0;
+  margin-bottom: 0.7rem;
+  border-top: 1px solid rgba(102, 29, 43, 0.24);
+  border-bottom: 1px solid rgba(102, 29, 43, 0.24);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  color: #6B1D2C;
+}
+
+.admission-ticket .ticket-copy {
+  margin: 0 0 0.95rem;
+  text-align: center;
+  color: #573E31;
+  font-size: 0.78rem;
+  line-height: 1.48;
+}
+
+.admission-ticket .identity-label {
+  color: #7A4B34;
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+}
+
+.admission-ticket .ticket-handwritten-input {
+  color: #1A1424;
+  font-family: var(--font-handwriting), Georgia, cursive;
+  font-size: 1.7rem;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  padding: 0.3rem 0.15rem 0.2rem;
+  border-bottom: 1.5px dotted rgba(88, 48, 34, 0.72);
+  background: transparent;
+}
+
+.admission-ticket .ticket-handwritten-input::placeholder {
+  color: rgba(94, 66, 52, 0.48);
+  font-family: var(--font-handwriting), Georgia, cursive;
+  font-size: 1.45rem;
+}
+
+.admission-ticket .ticket-handwritten-input:focus {
+  border-bottom-color: #6B1D2C;
+}
+
+.admission-ticket .identity-error {
+  color: #8E1F2D;
+  font-weight: 500;
+}
+
+.ticket-footer-row {
+  margin-top: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.ticket-stamp {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.56rem;
+  letter-spacing: 0.16em;
+  color: rgba(142, 31, 45, 0.78);
+  border: 1.5px solid rgba(142, 31, 45, 0.52);
+  padding: 0.22rem 0.45rem;
+  transform: rotate(-3deg);
+  text-transform: uppercase;
+}
+
+.admission-ticket .ticket-admit {
+  margin-top: 0;
+  border: 1.5px solid #6B1D2C;
+  background: #6B1D2C;
+  color: #F6ECD6;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.18em;
+  padding: 0.62rem 1.2rem;
+}
+
+.admission-ticket .ticket-admit:hover:not(:disabled),
+.admission-ticket .ticket-admit:focus-visible:not(:disabled) {
+  background: #4E121E;
+  border-color: #4E121E;
+  color: #FFF7E6;
 }
 
 .ticket-stub {
-  border-left: 1px dashed rgba(226, 195, 141, 0.28);
-  padding: 1.55rem 0.9rem;
+  position: relative;
+  border-left: 2px dashed rgba(102, 29, 43, 0.42);
+  padding: 1.35rem 0.85rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   text-align: center;
-  background: rgba(8, 4, 6, 0.34);
+  background: rgba(132, 92, 52, 0.1);
+}
+
+.ticket-stub::after {
+  content: "";
+  position: absolute;
+  right: -13px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #090406;
+  border: 1px solid rgba(114, 74, 44, 0.55);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.stub-serial {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: #8C2332;
 }
 
 .stub-vert {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.62rem;
-  letter-spacing: 0.24em;
+  font-family: var(--font-heading), Georgia, serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--taupe);
+  color: #5B382A;
 }
 
-.stub-no {
-  font-family: var(--font-heading), Georgia, serif;
-  font-style: italic;
-  font-size: 0.84rem;
-  letter-spacing: 0.08em;
-  color: var(--champagne);
+.stub-seat {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  line-height: 1.45;
+  color: #6B1D2C;
+}
+
+.seating-handwritten-input {
+  font-family: var(--font-handwriting), Georgia, cursive;
+  font-size: 1.65rem;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: #F4E6CE;
+  padding: 0.35rem 0 0.22rem;
+}
+
+.seating-handwritten-input::placeholder {
+  font-family: var(--font-handwriting), Georgia, cursive;
+  font-size: 1.4rem;
 }
 
 .seating-card,
@@ -2237,26 +2454,73 @@ a {
    Sync Debug Panel (NEXT_PUBLIC_SYNC_DEBUG=true)
    ========================================================================== */
 
+.sync-debug-toggle {
+  position: fixed;
+  left: 0.9rem;
+  bottom: 0.75rem;
+  z-index: 70;
+  border: 1px solid var(--hairline);
+  border-radius: 2px;
+  background: rgba(8, 4, 6, 0.72);
+  backdrop-filter: blur(8px);
+  color: var(--taupe);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 0.28rem 0.55rem;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.sync-debug-toggle:hover,
+.sync-debug-toggle:focus-visible {
+  opacity: 1;
+  color: var(--champagne);
+  border-color: var(--hairline-strong);
+}
+
 .sync-debug-panel {
   position: fixed;
   left: 1rem;
   bottom: 1rem;
-  width: min(320px, calc(100vw - 2rem));
+  width: min(300px, calc(100vw - 2rem));
   border: 1px solid var(--hairline-strong);
   border-radius: 2px;
   background: rgba(8, 4, 6, 0.92);
   backdrop-filter: blur(8px);
   z-index: 70;
   padding: 0.6rem 0.75rem;
-  pointer-events: none;
   font-family: var(--font-mono), monospace;
 }
 
+.sync-debug-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.4rem;
+}
+
 .sync-debug-title {
-  margin: 0 0 0.4rem;
+  margin: 0;
   font-size: 0.7rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+  color: var(--champagne);
+}
+
+.sync-debug-close {
+  background: none;
+  border: none;
+  color: var(--taupe);
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 0 0.2rem;
+  cursor: pointer;
+}
+
+.sync-debug-close:hover {
   color: var(--champagne);
 }
 
@@ -2543,16 +2807,40 @@ a {
 
   .admission-ticket {
     grid-template-columns: 1fr;
+    transform: none;
   }
 
   .admission-ticket::before,
   .admission-ticket::after,
-  .ticket-stub {
+  .ticket-main::before,
+  .ticket-stub::after {
     display: none;
   }
 
   .ticket-main {
-    padding: 1.6rem 1.4rem;
+    padding: 0.75rem;
+  }
+
+  .ticket-inner-frame {
+    padding: 1.15rem 1.05rem;
+  }
+
+  .ticket-stub {
+    border-left: none;
+    border-top: 2px dashed rgba(102, 29, 43, 0.42);
+    flex-direction: row;
+    padding: 0.85rem 1.1rem;
+  }
+
+  .stub-vert {
+    writing-mode: horizontal-tb;
+    transform: none;
+    font-size: 0.62rem;
+    letter-spacing: 0.14em;
+  }
+
+  .stub-seat br {
+    display: none;
   }
 }
 

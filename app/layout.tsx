@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces, Inter, JetBrains_Mono } from "next/font/google";
+import { Fraunces, Inter, JetBrains_Mono, La_Belle_Aurore } from "next/font/google";
 import "./globals.css";
 
 const headingFont = Fraunces({
@@ -17,6 +17,12 @@ const monoFont = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+const handwritingFont = La_Belle_Aurore({
+  variable: "--font-handwriting",
+  weight: "400",
+  subsets: ["latin"],
+});
+
 export const metadata: Metadata = {
   title: "Live Cinema Premiere",
   description: "Synchronous online film premieres with intentional chat.",
@@ -30,7 +36,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${headingFont.variable} ${bodyFont.variable} ${monoFont.variable}`}
+        className={`${headingFont.variable} ${bodyFont.variable} ${monoFont.variable} ${handwritingFont.variable}`}
       >
         {children}
       </body>

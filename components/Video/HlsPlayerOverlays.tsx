@@ -51,7 +51,9 @@ export default function HlsPlayerOverlays({
           <div className="video-poster-meta">
             <div className="ceremony-rule" aria-hidden="true" />
             <p className="video-poster-kicker">
-              {phase === "DISCUSSION" ? "Plate I · Discussion" : "Plate I · Archived"}
+              {phase === "DISCUSSION"
+                ? "Intermission · The Salon Is Open"
+                : "Fin · Preserved in the Archive"}
             </p>
             <p className="video-poster-title">{screeningTitle}</p>
           </div>
@@ -112,21 +114,23 @@ export default function HlsPlayerOverlays({
       ) : null}
       {showWaitingLobbyOverlay ? (
         <div className="video-waiting-lobby" data-testid="waiting-lobby-overlay">
-          <span className="ceremony-roman">Act I · Curtain</span>
+          <span className="ceremony-roman">Act I · Lobby</span>
           <div className="ceremony-rule" aria-hidden="true" />
-          <p className="video-waiting-title">Waiting for Curtain</p>
-          <p className="video-waiting-copy">House lights dim shortly</p>
+          <p className="video-waiting-title">Find Your Seat</p>
+          <p className="video-waiting-copy">
+            The projector is warming up. Make yourself comfortable.
+          </p>
         </div>
       ) : null}
       {showRecoveryOverlay ? (
         <div className="video-recovery-overlay">
-          <p>Playback issue - Retry</p>
+          <p>The reel slipped off the spool.</p>
           <button
             type="button"
             data-testid="recovery-retry"
             onClick={onManualRecoveryRetry}
           >
-            Retry Playback
+            Re-thread Projector
           </button>
         </div>
       ) : null}

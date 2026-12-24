@@ -44,7 +44,7 @@ export default function Composer({
 
   const statusText =
     cooldownSeconds > 0
-      ? `Next note in ${cooldownSeconds}s`
+      ? `Let the ink dry (${cooldownSeconds}s)`
       : helperText ?? `${normalized.length}/${maxChars}`;
 
   useEffect(() => {
@@ -92,7 +92,7 @@ export default function Composer({
           className="composer-input"
           rows={1}
           maxLength={maxChars + 40}
-          placeholder="Leave a quiet note..."
+          placeholder="Pass a whisper down the row..."
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={handleKeyDown}

@@ -168,9 +168,9 @@ export default function MessageList({
     return (
       <div className="message-list-shell">
         <div className="message-empty">
-          The margin is quiet.
+          The hall is hushed.
           <br />
-          Leave the first note.
+          Pass the first note down the row.
         </div>
       </div>
     );
@@ -187,7 +187,11 @@ export default function MessageList({
           } as CSSProperties;
 
           return (
-            <li className="message-item" key={message.id} style={speakerStyle}>
+            <li
+              className={`message-item${isSelf ? " is-self" : ""}`}
+              key={message.id}
+              style={speakerStyle}
+            >
               <article className="message-body">
                 <div className="message-meta">
                   <span className="message-name">{message.nickname}</span>
@@ -258,7 +262,7 @@ export default function MessageList({
           type="button"
           onClick={handleJumpToLatest}
         >
-          New notes below (+{pendingNewCount})
+          Fresh notes below (+{pendingNewCount})
         </button>
       ) : null}
     </div>

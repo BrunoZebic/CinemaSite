@@ -46,9 +46,9 @@ export default function HostAuthInline({
 
   if (isHost) {
     return (
-      <span className="host-active-mark" title="Host controls enabled">
+      <span className="host-active-mark" title="Projection booth controls active">
         <KeyIcon className="usher-key-icon" />
-        <span>Host</span>
+        <span>In Booth</span>
       </span>
     );
   }
@@ -56,7 +56,7 @@ export default function HostAuthInline({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!passphrase.trim()) {
-      setError("Enter host passphrase.");
+      setError("The booth needs its key.");
       return;
     }
 
@@ -74,14 +74,14 @@ export default function HostAuthInline({
         const payload = (await response.json().catch(() => null)) as
           | { error?: string }
           | null;
-        setError(payload?.error ?? "Host auth failed.");
+        setError(payload?.error ?? "The booth door stays latched.");
         return;
       }
       await onSuccess();
       setOpen(false);
       setPassphrase("");
     } catch {
-      setError("Network error during host auth.");
+      setError("Couldn’t reach the projection booth.");
     } finally {
       setSubmitting(false);
     }
@@ -93,14 +93,14 @@ export default function HostAuthInline({
         className={`usher-trigger${open ? " is-open" : ""}`}
         type="button"
         aria-expanded={open}
-        aria-label={open ? "Close host unlock" : "Unlock host controls"}
+        aria-label={open ? "Close projection booth unlock" : "Open projection booth controls"}
         onClick={() => {
           setOpen((current) => !current);
           setError(null);
         }}
       >
         <KeyIcon className="usher-key-icon" />
-        <span>Host</span>
+        <span>Booth</span>
       </button>
       {open ? (
         <div className="host-auth-popover">
@@ -110,14 +110,14 @@ export default function HostAuthInline({
               type="password"
               value={passphrase}
               onChange={(event) => setPassphrase(event.target.value)}
-              placeholder="Host passphrase"
-              aria-label="Host passphrase"
+              placeholder="Booth key..."
+              aria-label="Projection booth key"
               autoFocus
               disabled={submitting}
             />
             {error ? <p className="identity-error">{error}</p> : null}
             <button className="ticket-admit" type="submit" disabled={submitting}>
-              {submitting ? "Checking..." : "Unlock"}
+              {submitting ? "Checking..." : "Step In"}
             </button>
           </form>
         </div>

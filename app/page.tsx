@@ -14,35 +14,35 @@ export default function Home() {
         <div className="aperture-reg bl" aria-hidden="true" />
         <div className="aperture-reg br" aria-hidden="true" />
 
-        <p className="landing-kicker">Velvet Grand Palais · Synchronized Screening</p>
+        <p className="landing-kicker">Cinéma Grand Palais · Doors Open Soon</p>
         <div className="landing-rule" aria-hidden="true" />
-        <h1 className="landing-title">Cinema, together, on the hour.</h1>
+        <h1 className="landing-title">Lights down, on the hour.</h1>
         <p className="landing-copy">
-          Take your seat before curtain. Watch in lockstep with the room, hold
-          the stillness when the reel concludes, then gather in the salon
-          ledger.
+          Find your seat before the curtain lifts. The reel rolls for everyone
+          at once—then a hush when the credits fall, and a quiet salon to
+          linger in afterward.
         </p>
 
         <ol className="landing-ritual-steps">
           <li>
-            <span>I</span> Curtain
+            <span>I</span> Lobby
           </li>
           <li>
-            <span>II</span> Live Projection
+            <span>II</span> Feature
           </li>
           <li>
-            <span>III</span> Silence
+            <span>III</span> Hush
           </li>
           <li>
-            <span>IV</span> Salon Ledger
+            <span>IV</span> The Salon
           </li>
           <li>
-            <span>V</span> Archive
+            <span>V</span> Fin
           </li>
         </ol>
 
         <Link className="landing-link" href="/premiere/demo">
-          Enter Screening Hall
+          Step Into the Lobby
         </Link>
       </section>
     </main>

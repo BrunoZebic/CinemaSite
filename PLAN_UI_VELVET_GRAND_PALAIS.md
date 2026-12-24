@@ -48,9 +48,11 @@ Transform the screening room from a conventional dark web video-player + boxed c
   - A razor-thin bottom champagne hairline gauge (`.ink-gauge-fill`) along the underline reflects character usage or slow-mode cooldown smoothly alongside quiet accessible helper status text.
 
 ### 5. Entry Artifacts & Landing (`InviteGateModal.tsx`, `IdentityModal.tsx`, `app/page.tsx`)
-- **Perforated Admission Ticket (`InviteGateModal.tsx`):** Notched physical cinema ticket (`.admission-ticket`) with dashed vertical stub tear-line, stub column (`NO. 01 · GRAND PALAIS · ROW A`), engraved underline invite input (`[data-testid="invite-code-input"]`), and letterpress `"Present Ticket"` button (`[data-testid="invite-submit"]`).
-- **Letterpress Seating Card (`IdentityModal.tsx`):** Tactile place card (`.seating-card`) with corner registration ticks, underline nickname field (`[data-testid="identity-nickname-input"]`), and `"Take Your Seat"` button (`[data-testid="identity-submit"]`).
+- **Old-School Vintage Movie Ticket (`InviteGateModal.tsx`):** Authentic warm aged parchment/ivory theater ticket (`.admission-ticket`) floating on the dark velvet hall, with scalloped punch-notches, vintage crimson/sepia double-rule inner border, `"★ ADMIT ONE ★"` header, perforated tear-off stub (`№ 004182 · GRAND PALAIS · ROW A · SEAT 07`), and fountain-pen handwriting input (`[data-testid="invite-code-input"]`, `[data-testid="invite-submit"]`).
+- **Fountain-Pen Handwriting (`app/layout.tsx`, `InviteGateModal.tsx`, `IdentityModal.tsx`, `Composer.tsx`, `MessageList.tsx`):** Load `La_Belle_Aurore` (`--font-handwriting`) so what the viewer writes — ticket code, seating card signature, Ink Baseline draft, and their own notes (`.message-item.is-self`) — appears in authentic old-school fountain-pen handwriting.
+- **Letterpress Seating Card (`IdentityModal.tsx`):** Tactile place card (`.seating-card`) with corner registration ticks, handwritten underline nickname field (`[data-testid="identity-nickname-input"]`), and `"Take Your Seat"` button (`[data-testid="identity-submit"]`).
 - **Festival Programme Landing (`app/page.tsx`):** Minimalist Grand Palais velvet admission programme card leading into `/premiere/demo`.
+- **Collapsible Sync Debug Pill (`PremiereShell.tsx`):** Starts collapsed as a discreet bottom-left `Debug · <PHASE>` toggle when `NEXT_PUBLIC_SYNC_DEBUG=true` so it never obscures the Optical Bench.
 
 ---
 

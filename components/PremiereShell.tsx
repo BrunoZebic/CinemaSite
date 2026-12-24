@@ -98,6 +98,7 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
   const [clockMs, setClockMs] = useState(() => Date.now());
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [desktopMarginCollapsed, setDesktopMarginCollapsed] = useState(false);
+  const [syncDebugOpen, setSyncDebugOpen] = useState(false);
   const [syncDebugState, setSyncDebugState] = useState<VideoSyncDebugState | null>(
     null,
   );
@@ -440,39 +441,60 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
       />
 
       {syncDebugEnabled && syncDebugState ? (
-        <aside className="sync-debug-panel">
-          <p className="sync-debug-title">Sync Debug</p>
-          <p>phase: {syncDebugState.phase}</p>
-          <p>playerTime: {syncDebugState.playerTime.toFixed(2)}</p>
-          <p>targetTime: {syncDebugState.targetTime.toFixed(2)}</p>
-          <p>drift: {syncDebugState.drift.toFixed(3)}</p>
-          <p>channelStatus: {syncDebugState.channelStatus}</p>
-          <p>isDriftLoopActive: {String(syncDebugState.isDriftLoopActive)}</p>
-          <p>serverOffsetMs: {Math.round(syncDebugState.serverOffsetMs)}</p>
-          <p>readyState: {syncDebugState.readyState ?? "n/a"}</p>
-          <p>buffering: {String(syncDebugState.buffering ?? false)}</p>
-          <p>readinessStage: {syncDebugState.readinessStage ?? "n/a"}</p>
-          <p>recoveryState: {syncDebugState.recoveryState ?? "n/a"}</p>
-          <p>playbackStartState: {syncDebugState.playbackStartState ?? "n/a"}</p>
-          <p>autoplayBlocked: {String(syncDebugState.autoplayBlocked ?? false)}</p>
-          <p>playIntentActive: {String(syncDebugState.playIntentActive ?? false)}</p>
-          <p>playbackEngine: {syncDebugState.playbackEngine ?? "n/a"}</p>
-          <p>manifestParsed: {String(syncDebugState.manifestParsed ?? false)}</p>
-          <p>
-            nativeMetadataLoaded:{" "}
-            {String(syncDebugState.nativeMetadataLoaded ?? false)}
-          </p>
-          <p>
-            recoveryAttemptsWindow: {syncDebugState.recoveryAttemptsWindow ?? "n/a"}
-          </p>
-          <p>lastErrorClass: {syncDebugState.lastErrorClass ?? "n/a"}</p>
-          <p>
-            lastResyncAt:{" "}
-            {syncDebugState.lastResyncAt
-              ? new Date(syncDebugState.lastResyncAt).toLocaleTimeString()
-              : "n/a"}
-          </p>
-        </aside>
+        syncDebugOpen ? (
+          <aside className="sync-debug-panel">
+            <div className="sync-debug-head">
+              <p className="sync-debug-title">Sync Debug</p>
+              <button
+                type="button"
+                className="sync-debug-close"
+                aria-label="Hide sync debug"
+                onClick={() => setSyncDebugOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <p>phase: {syncDebugState.phase}</p>
+            <p>playerTime: {syncDebugState.playerTime.toFixed(2)}</p>
+            <p>targetTime: {syncDebugState.targetTime.toFixed(2)}</p>
+            <p>drift: {syncDebugState.drift.toFixed(3)}</p>
+            <p>channelStatus: {syncDebugState.channelStatus}</p>
+            <p>isDriftLoopActive: {String(syncDebugState.isDriftLoopActive)}</p>
+            <p>serverOffsetMs: {Math.round(syncDebugState.serverOffsetMs)}</p>
+            <p>readyState: {syncDebugState.readyState ?? "n/a"}</p>
+            <p>buffering: {String(syncDebugState.buffering ?? false)}</p>
+            <p>readinessStage: {syncDebugState.readinessStage ?? "n/a"}</p>
+            <p>recoveryState: {syncDebugState.recoveryState ?? "n/a"}</p>
+            <p>playbackStartState: {syncDebugState.playbackStartState ?? "n/a"}</p>
+            <p>autoplayBlocked: {String(syncDebugState.autoplayBlocked ?? false)}</p>
+            <p>playIntentActive: {String(syncDebugState.playIntentActive ?? false)}</p>
+            <p>playbackEngine: {syncDebugState.playbackEngine ?? "n/a"}</p>
+            <p>manifestParsed: {String(syncDebugState.manifestParsed ?? false)}</p>
+            <p>
+              nativeMetadataLoaded:{" "}
+              {String(syncDebugState.nativeMetadataLoaded ?? false)}
+            </p>
+            <p>
+              recoveryAttemptsWindow: {syncDebugState.recoveryAttemptsWindow ?? "n/a"}
+            </p>
+            <p>lastErrorClass: {syncDebugState.lastErrorClass ?? "n/a"}</p>
+            <p>
+              lastResyncAt:{" "}
+              {syncDebugState.lastResyncAt
+                ? new Date(syncDebugState.lastResyncAt).toLocaleTimeString()
+                : "n/a"}
+            </p>
+          </aside>
+        ) : (
+          <button
+            type="button"
+            className="sync-debug-toggle"
+            aria-label="Show sync debug"
+            onClick={() => setSyncDebugOpen(true)}
+          >
+            Debug · {syncDebugState.phase}
+          </button>
+        )
       ) : null}
     </div>
   );

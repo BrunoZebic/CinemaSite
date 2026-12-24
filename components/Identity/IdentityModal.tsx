@@ -33,7 +33,7 @@ export default function IdentityModal({ open, onSave }: IdentityModalProps) {
     const normalized = normalizeNickname(nickname);
 
     if (!isValidNickname(normalized)) {
-      setError("Use 2-20 characters: letters, numbers, spaces, - or _.");
+      setError("Two to twenty letters or numbers will do nicely.");
       return;
     }
 
@@ -50,22 +50,22 @@ export default function IdentityModal({ open, onSave }: IdentityModalProps) {
           <div className="aperture-reg tr" aria-hidden="true" />
           <div className="aperture-reg bl" aria-hidden="true" />
           <div className="aperture-reg br" aria-hidden="true" />
-          <p className="ticket-eyebrow">Programme Seating</p>
-          <h2 className="ticket-title">Sign the Ledger</h2>
+          <p className="ticket-eyebrow">The Guestbook</p>
+          <h2 className="ticket-title">Who&apos;s in Row A?</h2>
           <p className="ticket-copy">
-            Name first, then speak. No accounts, no profiles — only the
-            evening&apos;s audience.
+            No memberships, no dossiers — just the pen name you&apos;d like
+            beside your whispers in the dark.
           </p>
           <form onSubmit={handleSubmit}>
             <label className="ticket-field">
-              <span className="identity-label">Nickname</span>
+              <span className="identity-label">Sign Here</span>
               <input
                 data-testid="identity-nickname-input"
-                className="identity-input"
+                className="identity-input seating-handwritten-input"
                 ref={inputRef}
                 value={nickname}
                 onChange={(event) => setNickname(event.target.value)}
-                placeholder="ex: MidnightFox"
+                placeholder="your pen name..."
                 maxLength={20}
                 autoComplete="off"
               />

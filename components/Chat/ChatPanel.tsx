@@ -389,13 +389,15 @@ export default function ChatPanel({
             : friendlyChannelStatus(channelStatus);
 
   const composerHelpText = !identity
-    ? "Choose a nickname to chat."
+    ? "Sign the guestbook to pass a note."
     : !hasAccess
-      ? "Invite code required."
+      ? "Hand your ticket to the usher first."
       : !chatOpen
         ? phase === "SILENCE"
-          ? "Chat is locked during silence."
-          : "Chat is closed."
+          ? "Shh — let the film linger."
+          : phase === "WAITING"
+            ? "Notes open once the curtain lifts."
+            : "The hall is closed for tonight."
         : notice;
 
   async function handleSend(rawText: string): Promise<void> {
@@ -567,9 +569,9 @@ export default function ChatPanel({
 
   const ledgerTitle =
     phase === "DISCUSSION"
-      ? "Salon Ledger"
+      ? "The Salon"
       : phase === "CLOSED"
-        ? "Archived Ledger"
+        ? "The Archive"
         : "Whisper Margin";
 
   const showConnectionWarning =
@@ -597,7 +599,7 @@ export default function ChatPanel({
           <span className="ledger-title">{ledgerTitle}</span>
         </div>
         <span className="ledger-presence">
-          {mounted && identity ? `Seated · ${identity.nickname}` : "Unseated"}
+          {mounted && identity ? `Row A · ${identity.nickname}` : "In Lobby"}
         </span>
       </div>
       {showConnectionWarning ? (
