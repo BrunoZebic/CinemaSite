@@ -98,6 +98,7 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
   const [clockMs, setClockMs] = useState(() => Date.now());
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [desktopMarginCollapsed, setDesktopMarginCollapsed] = useState(false);
+  const [demoPhaseSwitching, setDemoPhaseSwitching] = useState(false);
   const [syncDebugOpen, setSyncDebugOpen] = useState(false);
   const [syncDebugState, setSyncDebugState] = useState<VideoSyncDebugState | null>(
     null,
@@ -155,6 +156,38 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
       payload.serverNowUnixMs + Math.round((t1 - t0) / 2);
     setServerOffsetMs(estimatedServerNow - t1);
   }, []);
+
+  const isDemoPhaseSwitcherEnabled =
+    room.trim().toLowerCase() === "demo" && Boolean(screening) && hasAccess;
+
+  const handleDemoPhaseSelect = useCallback(
+    async (targetPhase: PremierePhase) => {
+      if (!isDemoPhaseSwitcherEnabled || demoPhaseSwitching) {
+        return;
+      }
+
+      setDemoPhaseSwitching(true);
+      try {
+        const response = await fetch(`/api/rooms/${room}/demo-phase`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ phase: targetPhase }),
+        });
+        if (!response.ok) {
+          return;
+        }
+        await refreshBootstrap();
+        await videoRef.current?.resyncToCanonicalTime();
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setDemoPhaseSwitching(false);
+      }
+    },
+    [demoPhaseSwitching, isDemoPhaseSwitcherEnabled, refreshBootstrap, room],
+  );
 
   const handleChannelHealthy = useCallback(async () => {
     if (reconnectAtomicRef.current) {
@@ -263,18 +296,35 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
           {RITUAL_ACTS.map((act, index) => {
             const isActive = act.phase === phase;
             const isPast = activeActIndex > index;
+            const stepClassName = `act-step${isActive ? " is-active" : ""}${
+              isPast ? " is-past" : ""
+            }${isDemoPhaseSwitcherEnabled ? " is-demo-clickable" : ""}`;
             return (
               <Fragment key={act.phase}>
                 {index > 0 ? <span className="act-sep" aria-hidden="true" /> : null}
-                <span
-                  className={`act-step${isActive ? " is-active" : ""}${
-                    isPast ? " is-past" : ""
-                  }`}
-                  title={act.label}
-                  aria-current={isActive ? "step" : undefined}
-                >
-                  {act.roman}
-                </span>
+                {isDemoPhaseSwitcherEnabled ? (
+                  <button
+                    type="button"
+                    className={stepClassName}
+                    title={`Demo preview: jump to ${act.label} (${act.phase})`}
+                    aria-label={`Jump demo screening to ${act.label}`}
+                    aria-current={isActive ? "step" : undefined}
+                    disabled={demoPhaseSwitching}
+                    onClick={() => {
+                      void handleDemoPhaseSelect(act.phase);
+                    }}
+                  >
+                    {act.roman}
+                  </button>
+                ) : (
+                  <span
+                    className={stepClassName}
+                    title={act.label}
+                    aria-current={isActive ? "step" : undefined}
+                  >
+                    {act.roman}
+                  </span>
+                )}
               </Fragment>
             );
           })}

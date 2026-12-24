@@ -53,6 +53,9 @@ Transform the screening room from a conventional dark web video-player + boxed c
 - **Letterpress Seating Card (`IdentityModal.tsx`):** Tactile place card (`.seating-card`) with corner registration ticks, handwritten underline nickname field (`[data-testid="identity-nickname-input"]`), and `"Take Your Seat"` button (`[data-testid="identity-submit"]`).
 - **Festival Programme Landing (`app/page.tsx`):** Minimalist Grand Palais velvet admission programme card leading into `/premiere/demo`.
 - **Collapsible Sync Debug Pill (`PremiereShell.tsx`):** Starts collapsed as a discreet bottom-left `Debug · <PHASE>` toggle when `NEXT_PUBLIC_SYNC_DEBUG=true` so it never obscures the Optical Bench.
+- **Roleplay Projector Status Copy (`lib/video/hlsPresentationState.ts`, `tests/hls/room-playback.spec.ts`):** Update video status lines (`Warming the lamp...`, `Matching the projector...`, `Catching the next reel...`, `Rolling in lockstep with the hall.`, `Touch the brass seal to open the lens.`, etc.) while preserving `data-footer-display-state` semantics and E2E assertions.
+- **Mobile Controls Auto-Fade (`components/Video/hooks/usePlayerChromeAutoHide.ts`):** Enable 3-second auto-fade on touch devices (not only desktop hover pointers); tapping the video frame reveals the Optical Bench for 3 seconds (or toggles it off on a second tap on bare video).
+- **Demo-Only Clickable 5-Act Phase Switcher (`app/api/rooms/[room]/demo-phase/route.ts`, `components/PremiereShell.tsx`):** Strictly restricted to `room === "demo"` with valid access cookie. Clicking Roman acts `I`–`V` in the top rail updates `screenings.premiere_start_unix_ms` server-side and resyncs bootstrap/video so all 5 phases can be previewed authoritatively on `demo`. Non-demo rooms always render non-interactive `<span>` acts and reject `POST /demo-phase` with `403`.
 
 ---
 

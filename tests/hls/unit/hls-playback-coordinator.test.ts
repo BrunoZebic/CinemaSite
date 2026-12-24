@@ -623,7 +623,7 @@ test(
     assert.equal(footerState, "SILENCE");
     assert.equal(
       footerDisplayStateToText(footerState),
-      "Silence interval in progress.",
+      "Hush — letting the film linger.",
     );
 
     // Exiting SILENCE restores subtitle preference on the adapter.

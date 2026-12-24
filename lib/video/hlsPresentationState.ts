@@ -74,45 +74,45 @@ export function phasePresentationMessage(
     return playbackConfigError;
   }
   if (phase === "DISCUSSION") {
-    return "Discussion is open.";
+    return "The house lights are up. The salon is open.";
   }
   if (phase === "CLOSED") {
-    return "Screening concluded.";
+    return "The curtain has fallen for tonight.";
   }
   if (phase === "SILENCE") {
-    return "Silence interval in progress.";
+    return "Hush — letting the film linger.";
   }
   if (phase === "WAITING") {
-    return "Premiere is waiting to begin.";
+    return "Take your seat. Curtain rises shortly.";
   }
-  return "Screen is preparing.";
+  return "Warming the projector...";
 }
 
 export function statusTextForPlaybackStartState(
   state: PlaybackStartState,
 ): string {
   if (state === "PRIMING_REQUIRED") {
-    return "Tap to enable playback.";
+    return "Touch the brass seal to open the lens.";
   }
   if (state === "STARTING") {
-    return "Starting...";
+    return "Warming the lamp...";
   }
   if (state === "CANONICAL_SEEKED") {
-    return "Syncing...";
+    return "Matching the projector...";
   }
   if (state === "BUFFERING") {
-    return "Buffering stream...";
+    return "Catching the next reel...";
   }
   if (state === "BLOCKED_AUTOPLAY") {
-    return "Tap to play.";
+    return "Touch the screen to roll the reel.";
   }
   if (state === "DEGRADED") {
-    return "Playback issue - Retry";
+    return "The reel slipped — tap to re-thread.";
   }
   if (state === "PLAYING") {
-    return "Live playback synchronized.";
+    return "Rolling in lockstep with the hall.";
   }
-  return "Loading stream...";
+  return "Threading the reel...";
 }
 
 export function resolveOwnedStatusText(
@@ -129,14 +129,14 @@ export function resolveOwnedStatusText(
   }
 
   if (currentPhase === "SILENCE") {
-    return "Silence interval in progress.";
+    return "Hush — letting the film linger.";
   }
 
   if (owner === "token_refresh") {
-    return "Refreshing stream token...";
+    return "Swapping to the fresh reel...";
   }
   if (owner === "recovery") {
-    return "Reconnecting stream...";
+    return "Re-threading the projector...";
   }
   if (owner === "startup") {
     return statusTextForPlaybackStartState("STARTING");
@@ -183,33 +183,33 @@ export function deriveFooterDisplayState(params: {
 
 export function footerDisplayStateToText(state: FooterDisplayState): string {
   if (state === "SILENCE") {
-    return "Silence interval in progress.";
+    return "Hush — letting the film linger.";
   }
   if (state === "DEGRADED") {
-    return "Playback issue - Retry";
+    return "The reel slipped — tap to re-thread.";
   }
   if (state === "PRIMING_REQUIRED") {
-    return "Tap to enable playback.";
+    return "Touch the brass seal to open the lens.";
   }
   if (state === "AUTOPLAY_BLOCKED") {
-    return "Tap to play.";
+    return "Touch the screen to roll the reel.";
   }
   if (state === "WAITING_PRIMED") {
-    return "Playback primed. Waiting for start.";
+    return "Lens warm. Awaiting curtain rise.";
   }
   if (state === "STARTING") {
-    return "Starting...";
+    return "Warming the lamp...";
   }
   if (state === "SYNCING") {
-    return "Syncing...";
+    return "Matching the projector...";
   }
   if (state === "BUFFERING") {
-    return "Buffering stream...";
+    return "Catching the next reel...";
   }
   if (state === "PLAYING") {
-    return "Live playback synchronized.";
+    return "Rolling in lockstep with the hall.";
   }
-  return "Loading stream...";
+  return "Threading the reel...";
 }
 
 export function getPlayAttemptRank(value: LastPlayAttempt | null): number {

@@ -38,9 +38,9 @@ const FOOTER_TRANSIENT_TEXT_MARKERS: Record<
   "STARTING" | "SYNCING" | "BUFFERING",
   string
 > = {
-  STARTING: "Starting",
-  SYNCING: "Syncing",
-  BUFFERING: "Buffering",
+  STARTING: "Warming",
+  SYNCING: "Matching",
+  BUFFERING: "Catching",
 };
 
 type FooterDisplayState =
@@ -56,16 +56,16 @@ type FooterDisplayState =
   | "LOADING";
 
 const FOOTER_TEXT_BY_STATE: Record<FooterDisplayState, string> = {
-  SILENCE: "Silence interval in progress.",
-  DEGRADED: "Playback issue - Retry",
-  PRIMING_REQUIRED: "Tap to enable playback.",
-  AUTOPLAY_BLOCKED: "Tap to play.",
-  WAITING_PRIMED: "Playback primed. Waiting for start.",
-  STARTING: "Starting...",
-  SYNCING: "Syncing...",
-  BUFFERING: "Buffering stream...",
-  PLAYING: "Live playback synchronized.",
-  LOADING: "Loading stream...",
+  SILENCE: "Hush — letting the film linger.",
+  DEGRADED: "The reel slipped — tap to re-thread.",
+  PRIMING_REQUIRED: "Touch the brass seal to open the lens.",
+  AUTOPLAY_BLOCKED: "Touch the screen to roll the reel.",
+  WAITING_PRIMED: "Lens warm. Awaiting curtain rise.",
+  STARTING: "Warming the lamp...",
+  SYNCING: "Matching the projector...",
+  BUFFERING: "Catching the next reel...",
+  PLAYING: "Rolling in lockstep with the hall.",
+  LOADING: "Threading the reel...",
 };
 
 const FOOTER_EXACT_MATCH_STATES = new Set<FooterDisplayState>([
