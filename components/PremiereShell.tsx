@@ -34,6 +34,7 @@ import {
   ROOM_PHASE_TRANSITION_DURATION_MS,
 } from "@/lib/premiere/presentation";
 import { usePhaseTransition } from "@/lib/premiere/use-phase-transition";
+import { unlockCinemaTransitionAudio } from "@/lib/video/cinemaTransitionSound";
 import type { PremierePhase, RoomBootstrap } from "@/lib/premiere/types";
 import { formatUnixDateTime } from "@/lib/premiereConfig";
 import type { ChannelHealthStatus } from "@/lib/chat/realtime";
@@ -166,6 +167,7 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
         return;
       }
 
+      unlockCinemaTransitionAudio();
       setDemoPhaseSwitching(true);
       try {
         const response = await fetch(`/api/rooms/${room}/demo-phase`, {

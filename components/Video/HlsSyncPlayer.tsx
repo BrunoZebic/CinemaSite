@@ -30,6 +30,10 @@ import type {
   ScreeningConfig,
 } from "@/lib/premiere/types";
 import { usePhaseTransition } from "@/lib/premiere/use-phase-transition";
+import {
+  playCinemaTransitionSound,
+  unlockCinemaTransitionAudio,
+} from "@/lib/video/cinemaTransitionSound";
 import { HlsPlaybackCoordinator } from "@/lib/video/hlsPlaybackCoordinator";
 import {
   deriveFooterDisplayState,
@@ -151,6 +155,32 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
       transitionKind: playerTransitionKind,
     } = usePhaseTransition(phase, PLAYER_PHASE_TRANSITION_DURATION_MS);
 
+    const transitionSoundPrefsRef = useRef({ muted: false, volume: 1 });
+    useEffect(() => {
+      transitionSoundPrefsRef.current.volume = snapshot.volume;
+    }, [snapshot.volume]);
+
+    const lastPlayedTransitionRef = useRef<string>("none");
+    useEffect(() => {
+      if (
+        playerPhaseVisualState !== "transitioning" ||
+        playerTransitionKind === "none"
+      ) {
+        lastPlayedTransitionRef.current = "none";
+        return;
+      }
+
+      const key = `${phase}:${playerTransitionKind}`;
+      if (lastPlayedTransitionRef.current === key) {
+        return;
+      }
+      lastPlayedTransitionRef.current = key;
+      playCinemaTransitionSound(playerTransitionKind, {
+        muted: transitionSoundPrefsRef.current.muted,
+        volume: transitionSoundPrefsRef.current.volume,
+      });
+    }, [phase, playerPhaseVisualState, playerTransitionKind]);
+
     const isPrimingNeeded = requiresPriming && !snapshot.isPrimed;
     const isGestureRequired =
       showPlaybackSurface &&
@@ -238,19 +268,26 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
     );
 
     const handleOverlayPlaybackTap = useCallback(() => {
+      unlockCinemaTransitionAudio();
       coordinator.handleOverlayPlaybackTap(beginGestureOverlayDismissal);
     }, [beginGestureOverlayDismissal, coordinator]);
 
     const handleManualRecoveryRetry = useCallback(() => {
+      unlockCinemaTransitionAudio();
       void coordinator.retryFromDegraded();
     }, [coordinator]);
 
     const handleToggleMute = useCallback(() => {
+      unlockCinemaTransitionAudio();
+      transitionSoundPrefsRef.current.muted = !snapshot.isMuted;
       coordinator.toggleMute();
-    }, [coordinator]);
+    }, [coordinator, snapshot.isMuted]);
 
     const handleVolumeChange = useCallback(
       (nextVolume: number) => {
+        unlockCinemaTransitionAudio();
+        transitionSoundPrefsRef.current.muted = nextVolume <= 0.01;
+        transitionSoundPrefsRef.current.volume = nextVolume;
         coordinator.setVolume(nextVolume);
       },
       [coordinator],

@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   createIdentity,
   isValidNickname,
@@ -41,7 +42,7 @@ export default function IdentityModal({ open, onSave }: IdentityModalProps) {
     onSave(createIdentity(normalized));
   }
 
-  return (
+  const modalContent = (
     <>
       <div className="identity-backdrop" />
       <div className="identity-modal">
@@ -83,4 +84,10 @@ export default function IdentityModal({ open, onSave }: IdentityModalProps) {
       </div>
     </>
   );
+
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  return createPortal(modalContent, document.body);
 }
