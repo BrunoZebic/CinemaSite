@@ -17,9 +17,15 @@ type PlayerShellFocusEvent = FocusEvent<HTMLDivElement>;
 export function usePlayerChromeAutoHide(params: {
   showPlayerChrome: boolean;
   isPresentationFullscreen: boolean;
+  isGestureDismissing?: boolean;
 }) {
-  const { showPlayerChrome, isPresentationFullscreen } = params;
+  const {
+    showPlayerChrome,
+    isPresentationFullscreen,
+    isGestureDismissing = false,
+  } = params;
   const chromeHideTimerRef = useRef<number | null>(null);
+  const pendingRevealRef = useRef<{ autoHide: boolean } | null>(null);
   const [shouldAutoHideChrome, setShouldAutoHideChrome] = useState(false);
   const [isPlayerChromeVisible, setIsPlayerChromeVisible] = useState(false);
   const [prevChromeContext, setPrevChromeContext] = useState({
@@ -111,7 +117,32 @@ export function usePlayerChromeAutoHide(params: {
   }, []);
 
   useEffect(() => {
-    if (!showPlayerChrome || !shouldAutoHideChrome) {
+    if (!showPlayerChrome) {
+      clearChromeHideTimer();
+      if (!isGestureDismissing) {
+        pendingRevealRef.current = null;
+      }
+      return;
+    }
+
+    const pending = pendingRevealRef.current;
+    if (pending) {
+      pendingRevealRef.current = null;
+      const revealTimer = window.setTimeout(() => {
+        if (pending.autoHide && shouldAutoHideChrome) {
+          revealPlayerChrome();
+        } else {
+          clearChromeHideTimer();
+          setIsPlayerChromeVisible(true);
+        }
+      }, 0);
+      return () => {
+        window.clearTimeout(revealTimer);
+        clearChromeHideTimer();
+      };
+    }
+
+    if (!shouldAutoHideChrome) {
       clearChromeHideTimer();
       return;
     }
@@ -123,7 +154,9 @@ export function usePlayerChromeAutoHide(params: {
     };
   }, [
     clearChromeHideTimer,
+    isGestureDismissing,
     isPresentationFullscreen,
+    revealPlayerChrome,
     scheduleChromeHide,
     shouldAutoHideChrome,
     showPlayerChrome,
@@ -131,56 +164,41 @@ export function usePlayerChromeAutoHide(params: {
 
   useEffect(() => {
     return () => {
+      pendingRevealRef.current = null;
       clearChromeHideTimer();
     };
   }, [clearChromeHideTimer]);
 
-  const handlePlayerShellPointerEnter = useCallback(
+  const handlePlayerShellPointerInteraction = useCallback(
     (event: PlayerShellPointerEvent) => {
+      const isMouse = !event.pointerType || event.pointerType === "mouse";
       if (!showPlayerChrome) {
+        if (isGestureDismissing) {
+          pendingRevealRef.current = { autoHide: isMouse };
+        }
         return;
       }
-      if (event.pointerType && event.pointerType !== "mouse") {
+      if (!isMouse) {
         clearChromeHideTimer();
         setIsPlayerChromeVisible(true);
         return;
       }
       revealPlayerChrome();
     },
-    [clearChromeHideTimer, revealPlayerChrome, showPlayerChrome],
+    [
+      clearChromeHideTimer,
+      isGestureDismissing,
+      revealPlayerChrome,
+      showPlayerChrome,
+    ],
   );
 
-  const handlePlayerShellPointerMove = useCallback(
-    (event: PlayerShellPointerEvent) => {
-      if (!showPlayerChrome) {
-        return;
-      }
-      if (event.pointerType && event.pointerType !== "mouse") {
-        clearChromeHideTimer();
-        setIsPlayerChromeVisible(true);
-        return;
-      }
-      revealPlayerChrome();
-    },
-    [clearChromeHideTimer, revealPlayerChrome, showPlayerChrome],
-  );
-
-  const handlePlayerShellPointerDownCapture = useCallback(
-    (event: PlayerShellPointerEvent) => {
-      if (!showPlayerChrome) {
-        return;
-      }
-      if (event.pointerType && event.pointerType !== "mouse") {
-        clearChromeHideTimer();
-        setIsPlayerChromeVisible(true);
-        return;
-      }
-      revealPlayerChrome();
-    },
-    [clearChromeHideTimer, revealPlayerChrome, showPlayerChrome],
-  );
+  const handlePlayerShellPointerEnter = handlePlayerShellPointerInteraction;
+  const handlePlayerShellPointerMove = handlePlayerShellPointerInteraction;
+  const handlePlayerShellPointerDownCapture = handlePlayerShellPointerInteraction;
 
   const handlePlayerShellPointerLeave = useCallback(() => {
+    pendingRevealRef.current = null;
     if (!showPlayerChrome || !shouldAutoHideChrome) {
       return;
     }
@@ -190,11 +208,14 @@ export function usePlayerChromeAutoHide(params: {
 
   const handlePlayerShellFocusCapture = useCallback(() => {
     if (!showPlayerChrome) {
+      if (isGestureDismissing) {
+        pendingRevealRef.current = { autoHide: false };
+      }
       return;
     }
     clearChromeHideTimer();
     setIsPlayerChromeVisible(true);
-  }, [clearChromeHideTimer, showPlayerChrome]);
+  }, [clearChromeHideTimer, isGestureDismissing, showPlayerChrome]);
 
   const handlePlayerShellBlurCapture = useCallback(
     (event: PlayerShellFocusEvent) => {

@@ -1,6 +1,6 @@
 # PLAN_SECURITY_AND_CHAT_INTEGRITY.md
 
-**Status:** Implemented (lint, build, and 64/64 unit tests passed; live E2E gates blocked by unreachable Supabase project hostname in `.env.local`)
+**Status:** Completed — all mandatory gates passed (lint, build, 64/64 unit, bunny smoke, 3/3 room E2E, 4/4 phase E2E, RLS applied)
 **Branch:** feat/security-chat-and-hls-coordinator
 **Revision:** 2026-12-20
 

@@ -200,6 +200,13 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
       coordinator.getVideoElement,
     );
 
+    const isGestureDismissing =
+      showPlaybackSurface &&
+      !showSilenceBlackout &&
+      !showRecoveryOverlay &&
+      !isGestureRequired &&
+      isGestureOverlayMounted;
+
     const {
       playerChromeVisible,
       revealPlayerChrome,
@@ -212,6 +219,7 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
     } = usePlayerChromeAutoHide({
       showPlayerChrome,
       isPresentationFullscreen,
+      isGestureDismissing,
     });
 
     const footerDisplayState = deriveFooterDisplayState({
