@@ -263,7 +263,7 @@ When escalating a feature’s testing level, this document **must be updated acc
 | Token lifecycle | `lib/video/bunnyToken.ts`, token refresh in HlsSyncPlayer | Level 5 |
 | Gesture priming + proof | `components/Video/HlsSyncPlayer.tsx` (gesture sections), `tests/hls/room-gesture-proof.ts` | Level 4 |
 | Room access + invite flow | `app/api/rooms/[room]/access/`, invite cookie logic | Level 3 |
-| Phase transition UI + SILENCE precedence | `lib/premiere/phase.ts`, `components/PremiereShell.tsx`, `components/Video/HlsSyncPlayer.tsx`, `components/Chat/ChatPanel.tsx` | Level 4 |
+| Phase transition UI + SILENCE precedence | `lib/premiere/phase.ts`, `lib/premiere/curtain.ts`, `components/PremiereShell.tsx`, `components/Video/HlsSyncPlayer.tsx`, `components/Video/hooks/useCurtainHold.ts`, `components/Chat/ChatPanel.tsx` | Level 4 |
 | Chat | `lib/chat/`, `components/Chat/` | Level 2 |
 | Engine selection | `lib/video/hlsEngineSelection.ts` | Level 2 |
 

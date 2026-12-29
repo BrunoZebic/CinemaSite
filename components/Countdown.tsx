@@ -59,7 +59,8 @@ export default function Countdown({ targetUnixMs, label, testId }: CountdownProp
   return (
     <div
       className="countdown"
-      aria-live="polite"
+      role="timer"
+      aria-live="off"
       data-testid={testId}
       data-countdown-label={label ?? undefined}
     >

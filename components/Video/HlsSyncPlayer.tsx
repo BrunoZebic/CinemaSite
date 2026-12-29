@@ -12,6 +12,7 @@ import {
 } from "react";
 import HlsPlayerControls from "@/components/Video/HlsPlayerControls";
 import HlsPlayerOverlays from "@/components/Video/HlsPlayerOverlays";
+import { useCurtainHold } from "@/components/Video/hooks/useCurtainHold";
 import { useGestureOverlayTransition } from "@/components/Video/hooks/useGestureOverlayTransition";
 import { usePlayerChromeAutoHide } from "@/components/Video/hooks/usePlayerChromeAutoHide";
 import { usePlayerFullscreen } from "@/components/Video/hooks/usePlayerFullscreen";
@@ -151,10 +152,19 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
       phase,
       Boolean(posterImageUrl),
     );
+    const isCurtainHeld = useCurtainHold({
+      phase,
+      canExpectPicture:
+        showPlaybackSurface && snapshot.recoveryState !== "DEGRADED",
+      getVideoElement: coordinator.getVideoElement,
+    });
+    // What the stage shows. It lags behind the phase only while the curtain
+    // waits for the film picture; nothing but looks and sound may read it.
+    const stagePhase = isCurtainHeld ? "WAITING" : phase;
     const {
       phaseVisualState: playerPhaseVisualState,
       transitionKind: playerTransitionKind,
-    } = usePhaseTransition(phase, PLAYER_PHASE_TRANSITION_DURATIONS_MS);
+    } = usePhaseTransition(stagePhase, PLAYER_PHASE_TRANSITION_DURATIONS_MS);
 
     const transitionSoundPrefsRef = useRef({ muted: false, volume: 1 });
     useEffect(() => {
@@ -191,12 +201,12 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
       }
     }, [isProjectorPreroll]);
 
-    const lastSoundedPhaseRef = useRef(phase);
+    const lastSoundedPhaseRef = useRef(stagePhase);
     useEffect(() => {
-      if (lastSoundedPhaseRef.current === phase) {
+      if (lastSoundedPhaseRef.current === stagePhase) {
         return;
       }
-      lastSoundedPhaseRef.current = phase;
+      lastSoundedPhaseRef.current = stagePhase;
       if (playerTransitionKind === "none") {
         stopCinemaTransitionSound();
         return;
@@ -205,7 +215,7 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
         playerTransitionKind,
         transitionSoundPrefsRef.current,
       );
-    }, [phase, playerTransitionKind]);
+    }, [stagePhase, playerTransitionKind]);
 
     const isPrimingNeeded = requiresPriming && !snapshot.isPrimed;
     const isGestureRequired =
@@ -366,6 +376,7 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
             data-player-phase-visual-state={playerPhaseVisualState}
             data-player-transition-kind={playerTransitionKind}
             data-projector-preroll={String(isProjectorPreroll)}
+            data-curtain={isCurtainHeld ? "held" : "released"}
             data-player-fullscreen={String(isPresentationFullscreen)}
             data-player-chrome-visible={String(playerChromeVisible)}
             style={playerTransitionStyleForKind(playerTransitionKind) as CSSProperties}
@@ -403,6 +414,7 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
               gestureOverlayPhase={gestureOverlayPhase}
               hasEntered={hasEntered}
               premiereStartUnixMs={screening.premiereStartUnixMs}
+              serverOffsetMs={serverOffsetMs}
               showWaitingLobbyOverlay={showWaitingLobbyOverlay}
               showRecoveryOverlay={showRecoveryOverlay}
               onOverlayPlaybackTap={handleOverlayPlaybackTap}

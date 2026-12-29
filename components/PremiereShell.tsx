@@ -13,6 +13,7 @@ import InviteGateModal from "@/components/Access/InviteGateModal";
 import HostAuthInline from "@/components/Access/HostAuthInline";
 import ChatPanel from "@/components/Chat/ChatPanel";
 import Countdown from "@/components/Countdown";
+import MarqueeCountdown from "@/components/MarqueeCountdown";
 import {
   ChatBubbleIcon,
   CloseIcon,
@@ -363,7 +364,14 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
                     : "Resolving local time..."}
                 </p>
               ) : null}
-              {countdownTarget && countdownLabel ? (
+              {countdownTarget && countdownLabel && phase === "WAITING" ? (
+                <MarqueeCountdown
+                  targetUnixMs={countdownTarget}
+                  serverOffsetMs={serverOffsetMs}
+                  label={countdownLabel}
+                  testId="phase-countdown"
+                />
+              ) : countdownTarget && countdownLabel ? (
                 <Countdown
                   targetUnixMs={countdownTarget}
                   label={countdownLabel}

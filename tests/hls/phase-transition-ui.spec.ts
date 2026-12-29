@@ -107,26 +107,28 @@ async function assertInitialPhaseState(
   return readPhaseUiSnapshot(page);
 }
 
-async function waitForTransitionKind(
+async function waitForTransitionOf(
   page: Page,
+  surface: "room" | "player",
   expectedTransitionKind: Exclude<PhaseTransitionKind, "none">,
 ): Promise<PhaseUiSnapshot> {
   await page.waitForFunction(
-    (expectedKind) => {
-      const shell = document.querySelector('[data-testid="premiere-shell"]');
-      const playerShell = document.querySelector('[data-testid="player-presentation-shell"]');
-      if (!(shell instanceof HTMLElement) || !(playerShell instanceof HTMLElement)) {
-        return false;
-      }
-
+    ({ expectedKind, target }) => {
+      const [testId, kindAttribute, stateAttribute] =
+        target === "room"
+          ? ["premiere-shell", "data-transition-kind", "data-phase-visual-state"]
+          : [
+              "player-presentation-shell",
+              "data-player-transition-kind",
+              "data-player-phase-visual-state",
+            ];
+      const element = document.querySelector(`[data-testid="${testId}"]`);
       return (
-        shell.getAttribute("data-transition-kind") === expectedKind &&
-        shell.getAttribute("data-phase-visual-state") === "transitioning" &&
-        playerShell.getAttribute("data-player-transition-kind") === expectedKind &&
-        playerShell.getAttribute("data-player-phase-visual-state") === "transitioning"
+        element?.getAttribute(kindAttribute) === expectedKind &&
+        element.getAttribute(stateAttribute) === "transitioning"
       );
     },
-    expectedTransitionKind,
+    { expectedKind: expectedTransitionKind, target: surface },
     {
       timeout: PHASE_TRANSITION_TIMEOUT_MS,
       polling: 50,
@@ -134,6 +136,18 @@ async function waitForTransitionKind(
   );
 
   return readPhaseUiSnapshot(page);
+}
+
+/**
+ * The room changes first. The player may follow later: on the way into LIVE its
+ * curtain waits for the film picture.
+ */
+async function waitForTransitionKind(
+  page: Page,
+  expectedTransitionKind: Exclude<PhaseTransitionKind, "none">,
+): Promise<PhaseUiSnapshot> {
+  await waitForTransitionOf(page, "room", expectedTransitionKind);
+  return waitForTransitionOf(page, "player", expectedTransitionKind);
 }
 
 async function waitForSteadyPhase(
@@ -361,10 +375,19 @@ test.describe("Phase Transition UI", () => {
     const branch = await resolveWaitingBranch(page);
     await satisfyWaitingBranch(page, branch);
     const transitionSnapshot = await waitForTransitionKind(page, "to-live");
-    expect(transitionSnapshot.phaseVisualState).toBe("transitioning");
-    expect(transitionSnapshot.transitionKind).toBe("to-live");
     expect(transitionSnapshot.playerPhaseVisualState).toBe("transitioning");
     expect(transitionSnapshot.playerTransitionKind).toBe("to-live");
+    // The curtain opens on a running film, not on the clock.
+    const opening = await page.evaluate(() => {
+      const video = document.querySelector("video");
+      return {
+        curtain: document
+          .querySelector('[data-testid="player-presentation-shell"]')
+          ?.getAttribute("data-curtain"),
+        filmIsRunning: Boolean(video && !video.paused && video.currentTime > 0),
+      };
+    });
+    expect(opening).toEqual({ curtain: "released", filmIsRunning: true });
 
     const liveSnapshot = await waitForSteadyPhase(page, "LIVE");
     expect(liveSnapshot.countdownLabel).toBe("Silence in");
