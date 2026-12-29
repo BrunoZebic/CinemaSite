@@ -562,6 +562,161 @@ a {
   font-weight: 500;
 }
 
+/* Marquee Sign: split-flap digits, small in the header, large in the lobby */
+
+.marquee-countdown-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.flip-row {
+  --flip-height: 1.4rem;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: calc(var(--flip-height) * 0.12);
+  font-family: var(--font-body), sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.flip-group {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.22rem;
+}
+
+.flip-cards {
+  display: inline-flex;
+  gap: calc(var(--flip-height) * 0.06);
+}
+
+.flip-digit {
+  position: relative;
+  width: calc(var(--flip-height) * 0.7);
+  height: var(--flip-height);
+  perspective: calc(var(--flip-height) * 5);
+  font-size: calc(var(--flip-height) * 0.76);
+  font-weight: 700;
+  color: #1b0a10;
+}
+
+/*
+ * Each half shows its part of the same glyph: the line is centred on the hinge,
+ * which is the lower edge of the upper half and the upper edge of the lower one.
+ */
+.flip-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  text-align: center;
+  background: #efe2c8;
+  backface-visibility: hidden;
+}
+
+.flip-half.is-upper {
+  top: 0;
+  line-height: var(--flip-height);
+  border-radius: 2px 2px 0 0;
+  box-shadow: inset 0 -1px 0 rgba(27, 10, 16, 0.5);
+  transform-origin: 50% 100%;
+}
+
+.flip-half.is-lower {
+  top: 50%;
+  line-height: 0;
+  background: #dfcfb0;
+  border-radius: 0 0 2px 2px;
+  transform-origin: 50% 0;
+}
+
+.flip-half.is-falling {
+  animation: flip-fall 190ms ease-in both;
+}
+
+.flip-half.is-landing {
+  animation: flip-land 210ms 190ms ease-out both;
+}
+
+.flip-colon {
+  height: var(--flip-height);
+  font-size: calc(var(--flip-height) * 0.6);
+  line-height: calc(var(--flip-height) * 0.92);
+  font-weight: 700;
+  color: var(--champagne);
+}
+
+.flip-unit {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.5rem;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  /* Balances the spacing after the last letter. */
+  text-indent: 0.12em;
+  text-transform: uppercase;
+  color: var(--champagne-dim);
+}
+
+/* The header has room for one unit; without it days would read as hours. */
+.marquee-countdown .flip-group:not([data-unit="days"]) .flip-unit {
+  display: none;
+}
+
+.marquee-countdown .flip-group[data-unit="days"] {
+  flex-direction: row;
+}
+
+.marquee-sign {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.42rem;
+  margin: 0.3rem 0;
+  padding: 0.85rem 1.1rem 0.8rem;
+  background: linear-gradient(180deg, #2a0e17 0%, #14070b 100%);
+  border: 1px solid rgba(226, 195, 141, 0.4);
+  border-radius: 6px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+
+.marquee-sign .flip-row {
+  --flip-height: clamp(1.9rem, 4.2vw, 3.3rem);
+}
+
+.marquee-title {
+  font-family: var(--font-heading), Georgia, serif;
+  font-size: 0.82rem;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--champagne);
+}
+
+.marquee-bulbs {
+  position: absolute;
+  inset: 5px;
+  width: calc(100% - 10px);
+  height: calc(100% - 10px);
+  overflow: visible;
+}
+
+/* Zero-length dashes with round caps are dots: every other place is a bulb. */
+.marquee-bulbs rect {
+  fill: none;
+  stroke: #ffdf9e;
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-dasharray: 0.001 3.999;
+  animation: marquee-chase 1.2s steps(1) infinite;
+}
+
+.marquee-bulbs .is-odd {
+  stroke-dashoffset: -2;
+  animation-delay: -0.6s;
+}
+
 /* Usher / Host Key */
 
 .host-auth-box {
@@ -1089,7 +1244,7 @@ a {
   transition: opacity 1400ms ease;
 }
 
-.video-presentation-shell[data-phase="WAITING"] .optical-gate-layer {
+.video-presentation-shell:is([data-phase="WAITING"], [data-curtain="held"]) .optical-gate-layer {
   opacity: 1;
 }
 
@@ -1166,7 +1321,7 @@ a {
   transition: opacity 1600ms ease;
 }
 
-.video-presentation-shell[data-phase="WAITING"] .optical-seam-glow {
+.video-presentation-shell:is([data-phase="WAITING"], [data-curtain="held"]) .optical-seam-glow {
   opacity: 0.8;
 }
 
@@ -1204,7 +1359,9 @@ a {
   transition-delay: calc(var(--curtain-delay) + 90ms);
 }
 
-.video-presentation-shell[data-phase="WAITING"] :is(.optical-mask-left, .optical-mask-right) {
+/* Held: the room is LIVE, but the curtain waits for the film picture. */
+.video-presentation-shell:is([data-phase="WAITING"], [data-curtain="held"])
+  :is(.optical-mask-left, .optical-mask-right) {
   --curtain-open: 8%;
   --curtain-gather: 0.96;
   --curtain-shade: 0.18;
@@ -1350,17 +1507,33 @@ a {
 
 /* Projector pre-roll: last seconds of WAITING, lamp strikes behind the curtain */
 
-.video-presentation-shell[data-projector-preroll="true"] .video-waiting-lobby {
+.optical-throw {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 72% 78% at 50% 50%,
+    rgba(255, 236, 200, 0.26) 0%,
+    rgba(255, 228, 184, 0.13) 58%,
+    rgba(255, 228, 184, 0.03) 100%
+  );
   opacity: 0;
+  transition: opacity 1200ms ease;
 }
 
-.video-presentation-shell[data-projector-preroll="true"] .optical-seam-glow {
+/* Once lit, the lamp burns on until the film picture takes over. */
+.video-presentation-shell:is([data-projector-preroll="true"], [data-curtain="held"])
+  :is(.optical-seam-glow, .optical-throw) {
   opacity: 1;
 }
 
-.video-presentation-shell[data-projector-preroll="true"] .optical-seam-glow,
-.video-presentation-shell[data-projector-preroll="true"] .optical-gate-beam {
+.video-presentation-shell[data-projector-preroll="true"]
+  :is(.optical-seam-glow, .optical-gate-beam, .optical-throw) {
   animation: optical-lamp-strike 4200ms linear both;
+}
+
+/* Dowser still down: no bright still frame in the gap before the opening. */
+.video-presentation-shell:is([data-phase="WAITING"], [data-curtain="held"]) .video-transition-overlay {
+  opacity: 0.78;
 }
 
 /* The lamp, seen as darkness on the picture. It sits behind the curtain. */
@@ -1910,6 +2083,123 @@ a {
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--taupe);
+}
+
+.video-waiting-lobby[data-leader-running="true"] {
+  opacity: 0;
+  transition-duration: 400ms;
+}
+
+/*
+ * Film leader, thrown on the closed curtain. Only transforms and opacity move.
+ * Sizes follow the frame, which is small on a phone and large in fullscreen.
+ */
+.film-leader {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  container-type: size;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 72% 78% at 50% 50%,
+    rgba(255, 236, 200, 0.12) 0%,
+    rgba(255, 228, 184, 0.03) 100%
+  );
+  /* The print never sits quite still in the gate. */
+  animation: film-leader-weave 700ms steps(1) infinite;
+}
+
+.film-leader-sweep,
+.film-leader-half {
+  position: absolute;
+  inset: 0;
+}
+
+/* Each half-frame uncovers its side of the turn: 12 to 6, then 6 to 12. */
+.film-leader-half {
+  overflow: hidden;
+}
+
+.film-leader-half.is-right {
+  left: 50%;
+}
+
+.film-leader-half.is-left {
+  right: 50%;
+}
+
+.film-leader-half::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 75vmax);
+  width: 75vmax;
+  height: 150vmax;
+  background: rgba(255, 240, 212, 0.17);
+}
+
+.film-leader-half.is-right::before {
+  right: 100%;
+  transform-origin: 100% 50%;
+  animation: film-leader-half-turn 500ms linear both;
+}
+
+.film-leader-half.is-left::before {
+  left: 100%;
+  transform-origin: 0 50%;
+  animation: film-leader-half-turn 500ms 500ms linear both;
+}
+
+.film-leader-hand {
+  position: absolute;
+  left: calc(50% - 1px);
+  bottom: 50%;
+  width: 2px;
+  height: 75vmax;
+  background: rgba(255, 244, 222, 0.8);
+  transform-origin: 50% 100%;
+  animation: film-leader-turn 1000ms linear both;
+}
+
+.film-leader-marks {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(255, 244, 222, 0.42), rgba(255, 244, 222, 0.42)) 50% 50% / 100% 1px no-repeat,
+    linear-gradient(rgba(255, 244, 222, 0.42), rgba(255, 244, 222, 0.42)) 50% 50% / 1px 100% no-repeat;
+}
+
+.film-leader-marks::before,
+.film-leader-marks::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 84cqmin;
+  height: 84cqmin;
+  border: 2px solid rgba(255, 244, 222, 0.82);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.film-leader-marks::after {
+  width: 72cqmin;
+  height: 72cqmin;
+}
+
+.film-leader-number {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-body), sans-serif;
+  font-size: 56cqmin;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: #fff4de;
+  text-shadow: 0 0 0.18em rgba(20, 6, 10, 0.75);
 }
 
 .video-recovery-overlay {
@@ -3116,9 +3406,7 @@ a {
 
 /* Dowser opens: the picture climbs out of the dark, as in a cold lamp house. */
 @keyframes ritual-black-pulse {
-  0% {
-    opacity: 0;
-  }
+  0%,
   8% {
     opacity: 0.78;
   }
@@ -3315,6 +3603,54 @@ a {
   }
 }
 
+@keyframes flip-fall {
+  to {
+    transform: rotateX(-90deg);
+  }
+}
+
+@keyframes flip-land {
+  from {
+    transform: rotateX(90deg);
+  }
+}
+
+@keyframes marquee-chase {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.28;
+  }
+}
+
+@keyframes film-leader-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes film-leader-half-turn {
+  to {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes film-leader-weave {
+  0% {
+    transform: translate(0, 0);
+  }
+  30% {
+    transform: translate(0.6px, -0.8px);
+  }
+  55% {
+    transform: translate(-0.5px, 0.5px);
+  }
+  80% {
+    transform: translate(0.3px, 0.8px);
+  }
+}
+
 @keyframes optical-lamp-hum {
   from {
     opacity: 0.72;
@@ -3362,8 +3698,19 @@ a {
   .doorway-plate::after,
   .doorway[data-film-running="true"] .doorway-leaf::before,
   .optical-gate-beam,
-  .optical-cue-dot {
+  .optical-cue-dot,
+  .marquee-bulbs rect,
+  .film-leader {
     animation: none;
+  }
+
+  .flip-half.is-landing {
+    animation: none;
+  }
+
+  .flip-half.is-falling,
+  .film-leader-sweep {
+    display: none;
   }
 
   .premiere-page,
@@ -3378,6 +3725,7 @@ a {
   .optical-museum-spot,
   .optical-gate-layer,
   .optical-seam-glow,
+  .optical-throw,
   .optical-mask-left,
   .optical-mask-right,
   .optical-drape::before,
@@ -3410,8 +3758,8 @@ a {
   .video-presentation-shell[data-player-transition-kind="to-closed"] .video-transition-overlay,
   .video-presentation-shell[data-player-phase-visual-state="transitioning"] .optical-drape,
   .video-presentation-shell[data-player-phase-visual-state="transitioning"] .optical-mask-right .optical-drape,
-  .video-presentation-shell[data-projector-preroll="true"] .optical-seam-glow,
-  .video-presentation-shell[data-projector-preroll="true"] .optical-gate-beam {
+  .video-presentation-shell[data-projector-preroll="true"]
+    :is(.optical-seam-glow, .optical-gate-beam, .optical-throw) {
     animation: none;
   }
 }

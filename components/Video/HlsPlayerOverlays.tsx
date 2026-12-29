@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import Countdown from "@/components/Countdown";
+import WaitingLobby from "@/components/Video/WaitingLobby";
 import type { PremierePhase } from "@/lib/premiere/types";
 import type { GestureOverlayPhase } from "@/lib/video/hlsCoordinatorTypes";
 import { doorwayCopy, phasePresentationMessage } from "@/lib/video/hlsPresentationState";
@@ -18,6 +18,7 @@ type HlsPlayerOverlaysProps = {
   gestureOverlayPhase: GestureOverlayPhase;
   hasEntered: boolean;
   premiereStartUnixMs: number;
+  serverOffsetMs: number;
   showWaitingLobbyOverlay: boolean;
   showRecoveryOverlay: boolean;
   onOverlayPlaybackTap: () => void;
@@ -36,6 +37,7 @@ export default function HlsPlayerOverlays({
   gestureOverlayPhase,
   hasEntered,
   premiereStartUnixMs,
+  serverOffsetMs,
   showWaitingLobbyOverlay,
   showRecoveryOverlay,
   onOverlayPlaybackTap,
@@ -87,6 +89,8 @@ export default function HlsPlayerOverlays({
         <div className="optical-mask-right">
           <div className="optical-drape" />
         </div>
+        {/* Projector light falling on the closed cloth. */}
+        <div className="optical-throw" />
       </div>
       {showStaticPresentation ? (
         <div className="video-presentation-card" data-testid="phase-static-treatment">
@@ -146,21 +150,10 @@ export default function HlsPlayerOverlays({
         </div>
       ) : null}
       {showWaitingLobbyOverlay ? (
-        <div className="video-waiting-lobby" data-testid="waiting-lobby-overlay">
-          <span className="ceremony-roman">Act I · Inside the Hall</span>
-          <p className="video-waiting-title">You&apos;re In. Take Your Seat.</p>
-          {/* The rail above already announces the countdown. */}
-          <div aria-hidden="true">
-            <Countdown
-              targetUnixMs={premiereStartUnixMs}
-              label="Film in"
-              testId="lobby-countdown"
-            />
-          </div>
-          <p className="video-waiting-copy">
-            It starts on its own. Sit back.
-          </p>
-        </div>
+        <WaitingLobby
+          premiereStartUnixMs={premiereStartUnixMs}
+          serverOffsetMs={serverOffsetMs}
+        />
       ) : null}
       {showRecoveryOverlay ? (
         <div className="video-recovery-overlay">
