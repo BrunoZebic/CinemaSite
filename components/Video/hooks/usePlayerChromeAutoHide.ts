@@ -2,6 +2,7 @@
 
 import {
   type FocusEvent,
+  type MouseEvent,
   type PointerEvent,
   useCallback,
   useEffect,
@@ -14,6 +15,12 @@ const TOUCH_TOGGLE_COOLDOWN_MS = 350;
 
 type PlayerShellPointerEvent = PointerEvent<HTMLDivElement>;
 type PlayerShellFocusEvent = FocusEvent<HTMLDivElement>;
+type PlayerShellMouseEvent = MouseEvent<HTMLDivElement>;
+
+/** Some browsers and synthetic events leave the type empty; treat it as a mouse. */
+function isMousePointer(event: PlayerShellPointerEvent): boolean {
+  return !event.pointerType || event.pointerType === "mouse";
+}
 
 function isInteractiveControlTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) {
@@ -36,6 +43,8 @@ export function usePlayerChromeAutoHide(params: {
   const pendingRevealRef = useRef<{ autoHide: boolean } | null>(null);
   const lastRevealedAtRef = useRef<number>(0);
   const isVisibleRef = useRef<boolean>(false);
+  const isTouchInputRef = useRef<boolean>(false);
+  const isFingerDownRef = useRef<boolean>(false);
   const [isPlayerChromeVisible, setIsPlayerChromeVisible] = useState(false);
   const [prevChromeContext, setPrevChromeContext] = useState({
     showPlayerChrome,
@@ -80,6 +89,10 @@ export function usePlayerChromeAutoHide(params: {
   const scheduleChromeHide = useCallback(
     (delayMs = PLAYER_CHROME_IDLE_TIMEOUT_MS) => {
       clearChromeHideTimer();
+      if (isFingerDownRef.current) {
+        // Someone is holding a control; the fade starts when the finger lifts.
+        return;
+      }
       chromeHideTimerRef.current = window.setTimeout(() => {
         setIsPlayerChromeVisible(false);
         chromeHideTimerRef.current = null;
@@ -123,7 +136,11 @@ export function usePlayerChromeAutoHide(params: {
       };
     }
 
-    if (isPresentationFullscreen) {
+    // Leaving full screen by touch: no pointer will ever "leave" to hide them.
+    if (
+      isPresentationFullscreen ||
+      (isTouchInputRef.current && isVisibleRef.current)
+    ) {
       scheduleChromeHide();
     }
     return () => {
@@ -147,7 +164,7 @@ export function usePlayerChromeAutoHide(params: {
 
   const handlePlayerShellPointerEnter = useCallback(
     (event: PlayerShellPointerEvent) => {
-      if (event.pointerType && event.pointerType !== "mouse") {
+      if (!isMousePointer(event)) {
         return;
       }
       if (!showPlayerChrome) {
@@ -163,7 +180,7 @@ export function usePlayerChromeAutoHide(params: {
 
   const handlePlayerShellPointerMove = useCallback(
     (event: PlayerShellPointerEvent) => {
-      if (event.pointerType && event.pointerType !== "mouse") {
+      if (!isMousePointer(event)) {
         return;
       }
       if (!showPlayerChrome) {
@@ -179,53 +196,104 @@ export function usePlayerChromeAutoHide(params: {
 
   const handlePlayerShellPointerDownCapture = useCallback(
     (event: PlayerShellPointerEvent) => {
-      const isMouse = !event.pointerType || event.pointerType === "mouse";
+      isTouchInputRef.current = !isMousePointer(event);
+      isFingerDownRef.current = isTouchInputRef.current;
+      if (isTouchInputRef.current) {
+        // Whether this is a tap is known at the click. Until the finger lifts,
+        // only keep the controls from fading under it.
+        clearChromeHideTimer();
+        return;
+      }
       if (!showPlayerChrome) {
         if (isGestureDismissing) {
           pendingRevealRef.current = { autoHide: true };
         }
         return;
       }
-
-      if (!isMouse) {
-        const tappedControl = isInteractiveControlTarget(event.target);
-        if (
-          !tappedControl &&
-          isVisibleRef.current &&
-          Date.now() - lastRevealedAtRef.current > TOUCH_TOGGLE_COOLDOWN_MS
-        ) {
-          clearChromeHideTimer();
-          setIsPlayerChromeVisible(false);
-          return;
-        }
-        revealPlayerChrome();
-        return;
-      }
-
       revealPlayerChrome();
     },
     [clearChromeHideTimer, isGestureDismissing, revealPlayerChrome, showPlayerChrome],
   );
 
-  const handlePlayerShellPointerLeave = useCallback(() => {
-    pendingRevealRef.current = null;
-    if (!showPlayerChrome) {
-      return;
-    }
-    clearChromeHideTimer();
-    setIsPlayerChromeVisible(false);
-  }, [clearChromeHideTimer, showPlayerChrome]);
-
-  const handlePlayerShellFocusCapture = useCallback(() => {
-    if (!showPlayerChrome) {
-      if (isGestureDismissing) {
-        pendingRevealRef.current = { autoHide: false };
+  const handlePlayerShellPointerEndCapture = useCallback(
+    (event: PlayerShellPointerEvent) => {
+      if (isMousePointer(event)) {
+        return;
       }
-      return;
-    }
-    clearChromeHideTimer();
-    setIsPlayerChromeVisible(true);
-  }, [clearChromeHideTimer, isGestureDismissing, showPlayerChrome]);
+      isFingerDownRef.current = false;
+      if (isVisibleRef.current) {
+        scheduleChromeHide();
+      }
+    },
+    [scheduleChromeHide],
+  );
+
+  /**
+   * Touch and pen: a tap shows the controls, the next one hides them. It has to
+   * be the click. Showing them any earlier puts buttons under a finger that is
+   * still down, and the same tap would press one.
+   */
+  const handlePlayerShellClick = useCallback(
+    (event: PlayerShellMouseEvent) => {
+      if (!isTouchInputRef.current) {
+        return;
+      }
+      if (!showPlayerChrome) {
+        if (isGestureDismissing) {
+          pendingRevealRef.current = { autoHide: true };
+        }
+        return;
+      }
+      if (
+        isVisibleRef.current &&
+        !isInteractiveControlTarget(event.target) &&
+        Date.now() - lastRevealedAtRef.current > TOUCH_TOGGLE_COOLDOWN_MS
+      ) {
+        clearChromeHideTimer();
+        setIsPlayerChromeVisible(false);
+        return;
+      }
+      revealPlayerChrome();
+    },
+    [clearChromeHideTimer, isGestureDismissing, revealPlayerChrome, showPlayerChrome],
+  );
+
+  const handlePlayerShellPointerLeave = useCallback(
+    (event: PlayerShellPointerEvent) => {
+      // A finger "leaves" every time it lifts; only a mouse means it.
+      if (!isMousePointer(event)) {
+        return;
+      }
+      pendingRevealRef.current = null;
+      if (!showPlayerChrome) {
+        return;
+      }
+      clearChromeHideTimer();
+      setIsPlayerChromeVisible(false);
+    },
+    [clearChromeHideTimer, showPlayerChrome],
+  );
+
+  const handlePlayerShellFocusCapture = useCallback(
+    (event: PlayerShellFocusEvent) => {
+      // Focus that a finger leaves behind must not pin the controls open.
+      const isLeftByTouch =
+        isTouchInputRef.current && !event.target.matches(":focus-visible");
+      if (!showPlayerChrome) {
+        if (isGestureDismissing) {
+          pendingRevealRef.current = { autoHide: isLeftByTouch };
+        }
+        return;
+      }
+      if (isLeftByTouch) {
+        revealPlayerChrome();
+        return;
+      }
+      clearChromeHideTimer();
+      setIsPlayerChromeVisible(true);
+    },
+    [clearChromeHideTimer, isGestureDismissing, revealPlayerChrome, showPlayerChrome],
+  );
 
   const handlePlayerShellBlurCapture = useCallback(
     (event: PlayerShellFocusEvent) => {
@@ -252,7 +320,9 @@ export function usePlayerChromeAutoHide(params: {
     handlePlayerShellPointerEnter,
     handlePlayerShellPointerMove,
     handlePlayerShellPointerDownCapture,
+    handlePlayerShellPointerEndCapture,
     handlePlayerShellPointerLeave,
+    handlePlayerShellClick,
     handlePlayerShellFocusCapture,
     handlePlayerShellBlurCapture,
   };

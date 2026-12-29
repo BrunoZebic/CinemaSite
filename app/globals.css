@@ -958,6 +958,9 @@ a {
 
 .video-presentation-shell {
   display: block;
+  /* One tap is one tap: no wait for a double-tap zoom, no grey flash. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
     filter var(--ritual-player-transition-duration) ease,
     border-color var(--ritual-player-transition-duration) ease,

@@ -12,6 +12,7 @@ type HlsPlayerControlsProps = {
   volume: number;
   hasSubtitleTrack: boolean;
   subtitlesEnabled: boolean;
+  isFullscreenOffered: boolean;
   isPresentationFullscreen: boolean;
   playerTime: number;
   playerDuration: number;
@@ -31,6 +32,7 @@ export default function HlsPlayerControls({
   volume,
   hasSubtitleTrack,
   subtitlesEnabled,
+  isFullscreenOffered,
   isPresentationFullscreen,
   playerTime,
   playerDuration,
@@ -55,6 +57,7 @@ export default function HlsPlayerControls({
           <button
             type="button"
             className={`bench-cmd${!isMuted ? " is-active" : ""}`}
+            data-testid="mute-toggle"
             aria-label={isMuted ? "Unmute" : "Mute"}
             title={isMuted ? "Unmute" : "Mute"}
             onClick={() => {
@@ -118,22 +121,26 @@ export default function HlsPlayerControls({
               >
                 Captions
               </button>
-              <span className="bench-div" aria-hidden="true" />
+              {isFullscreenOffered ? (
+                <span className="bench-div" aria-hidden="true" />
+              ) : null}
             </>
           ) : null}
-          <button
-            type="button"
-            className="bench-cmd"
-            data-testid="fullscreen-toggle"
-            aria-label={isPresentationFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-            title={isPresentationFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-            onClick={() => {
-              onRevealChrome();
-              onFullscreen();
-            }}
-          >
-            {isPresentationFullscreen ? "Exit" : "Full"}
-          </button>
+          {isFullscreenOffered ? (
+            <button
+              type="button"
+              className="bench-cmd"
+              data-testid="fullscreen-toggle"
+              aria-label={isPresentationFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+              title={isPresentationFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+              onClick={() => {
+                onRevealChrome();
+                onFullscreen();
+              }}
+            >
+              {isPresentationFullscreen ? "Exit" : "Full"}
+            </button>
+          ) : null}
         </div>
       </div>
       {scrubEnabled ? (
