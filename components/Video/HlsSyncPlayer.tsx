@@ -15,13 +15,15 @@ import HlsPlayerOverlays from "@/components/Video/HlsPlayerOverlays";
 import { useGestureOverlayTransition } from "@/components/Video/hooks/useGestureOverlayTransition";
 import { usePlayerChromeAutoHide } from "@/components/Video/hooks/usePlayerChromeAutoHide";
 import { usePlayerFullscreen } from "@/components/Video/hooks/usePlayerFullscreen";
+import { useProjectorPreroll } from "@/components/Video/hooks/useProjectorPreroll";
 import type {
   VideoSyncDebugState,
   VideoSyncPlayerHandle,
 } from "@/components/Video/types";
 import {
-  PLAYER_PHASE_TRANSITION_DURATION_MS,
+  PLAYER_PHASE_TRANSITION_DURATIONS_MS,
   isPlaybackSurfacePhase,
+  playerTransitionStyleForKind,
   screenVisualStateForPhase,
 } from "@/lib/premiere/presentation";
 import type {
@@ -32,6 +34,9 @@ import type {
 import { usePhaseTransition } from "@/lib/premiere/use-phase-transition";
 import {
   playCinemaTransitionSound,
+  preloadCinemaTransitionSounds,
+  setCinemaTransitionSoundLevel,
+  stopCinemaTransitionSound,
   unlockCinemaTransitionAudio,
 } from "@/lib/video/cinemaTransitionSound";
 import { HlsPlaybackCoordinator } from "@/lib/video/hlsPlaybackCoordinator";
@@ -39,10 +44,6 @@ import {
   deriveFooterDisplayState,
   footerDisplayStateToText,
 } from "@/lib/video/hlsPresentationState";
-
-const playerTransitionStyle = {
-  "--ritual-player-transition-duration": `${PLAYER_PHASE_TRANSITION_DURATION_MS}ms`,
-} as CSSProperties;
 
 type HlsSyncPlayerProps = {
   room: string;
@@ -153,33 +154,58 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
     const {
       phaseVisualState: playerPhaseVisualState,
       transitionKind: playerTransitionKind,
-    } = usePhaseTransition(phase, PLAYER_PHASE_TRANSITION_DURATION_MS);
+    } = usePhaseTransition(phase, PLAYER_PHASE_TRANSITION_DURATIONS_MS);
 
     const transitionSoundPrefsRef = useRef({ muted: false, volume: 1 });
     useEffect(() => {
       transitionSoundPrefsRef.current.volume = snapshot.volume;
     }, [snapshot.volume]);
 
-    const lastPlayedTransitionRef = useRef<string>("none");
-    useEffect(() => {
-      if (
-        playerPhaseVisualState !== "transitioning" ||
-        playerTransitionKind === "none"
-      ) {
-        lastPlayedTransitionRef.current = "none";
-        return;
-      }
+    const isProjectorPreroll = useProjectorPreroll({
+      phase,
+      premiereStartUnixMs: showPlaybackSurface
+        ? (screening?.premiereStartUnixMs ?? null)
+        : null,
+      serverOffsetMs,
+    });
 
-      const key = `${phase}:${playerTransitionKind}`;
-      if (lastPlayedTransitionRef.current === key) {
+    useEffect(() => {
+      if (!hasPresentationShell) {
         return;
       }
-      lastPlayedTransitionRef.current = key;
-      playCinemaTransitionSound(playerTransitionKind, {
-        muted: transitionSoundPrefsRef.current.muted,
-        volume: transitionSoundPrefsRef.current.volume,
-      });
-    }, [phase, playerPhaseVisualState, playerTransitionKind]);
+      preloadCinemaTransitionSounds();
+      // Any click in the room (seat card, chat) is enough to unlock audio.
+      const unlock = () => {
+        unlockCinemaTransitionAudio();
+      };
+      window.addEventListener("click", unlock);
+      return () => {
+        window.removeEventListener("click", unlock);
+        stopCinemaTransitionSound();
+      };
+    }, [hasPresentationShell]);
+
+    useEffect(() => {
+      if (isProjectorPreroll) {
+        playCinemaTransitionSound("preroll", transitionSoundPrefsRef.current);
+      }
+    }, [isProjectorPreroll]);
+
+    const lastSoundedPhaseRef = useRef(phase);
+    useEffect(() => {
+      if (lastSoundedPhaseRef.current === phase) {
+        return;
+      }
+      lastSoundedPhaseRef.current = phase;
+      if (playerTransitionKind === "none") {
+        stopCinemaTransitionSound();
+        return;
+      }
+      playCinemaTransitionSound(
+        playerTransitionKind,
+        transitionSoundPrefsRef.current,
+      );
+    }, [phase, playerTransitionKind]);
 
     const isPrimingNeeded = requiresPriming && !snapshot.isPrimed;
     const isGestureRequired =
@@ -280,6 +306,7 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
     const handleToggleMute = useCallback(() => {
       unlockCinemaTransitionAudio();
       transitionSoundPrefsRef.current.muted = !snapshot.isMuted;
+      setCinemaTransitionSoundLevel(transitionSoundPrefsRef.current);
       coordinator.toggleMute();
     }, [coordinator, snapshot.isMuted]);
 
@@ -288,6 +315,7 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
         unlockCinemaTransitionAudio();
         transitionSoundPrefsRef.current.muted = nextVolume <= 0.01;
         transitionSoundPrefsRef.current.volume = nextVolume;
+        setCinemaTransitionSoundLevel(transitionSoundPrefsRef.current);
         coordinator.setVolume(nextVolume);
       },
       [coordinator],
@@ -328,9 +356,10 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
             data-screen-visual-state={screenVisualState}
             data-player-phase-visual-state={playerPhaseVisualState}
             data-player-transition-kind={playerTransitionKind}
+            data-projector-preroll={String(isProjectorPreroll)}
             data-player-fullscreen={String(isPresentationFullscreen)}
             data-player-chrome-visible={String(playerChromeVisible)}
-            style={playerTransitionStyle}
+            style={playerTransitionStyleForKind(playerTransitionKind) as CSSProperties}
             onPointerEnter={handlePlayerShellPointerEnter}
             onPointerMove={handlePlayerShellPointerMove}
             onPointerDownCapture={handlePlayerShellPointerDownCapture}

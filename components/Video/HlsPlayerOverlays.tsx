@@ -60,21 +60,25 @@ export default function HlsPlayerOverlays({
         </div>
       ) : null}
 
-      {/* Option 5: Grand Palais Optical Gate (Masking Panels + 35mm Gate + Museum Spotlight + Cue Dot) */}
+      {/* Option 5: Grand Palais Optical Gate (Museum Spotlight + 35mm Gate + Cue Dot + Lamp + Curtain) */}
       <div className="optical-museum-spot" aria-hidden="true" />
       <div className="optical-gate-layer" aria-hidden="true">
         <div className="optical-gate-beam" />
         <div className="optical-gate-reticle" />
         <span className="optical-gate-stamp">24 FPS · 35MM GATE</span>
       </div>
+      <div className="optical-cue-dot" aria-hidden="true" />
+      {/* The lamp: darkness on the picture, behind the curtain. */}
+      <div className="video-transition-overlay" aria-hidden="true" />
       <div className="optical-mask-panels" aria-hidden="true">
         <div className="optical-seam-glow" />
-        <div className="optical-mask-left" />
-        <div className="optical-mask-right" />
+        <div className="optical-mask-left">
+          <div className="optical-drape" />
+        </div>
+        <div className="optical-mask-right">
+          <div className="optical-drape" />
+        </div>
       </div>
-      <div className="optical-cue-dot" aria-hidden="true" />
-
-      <div className="video-transition-overlay" aria-hidden="true" />
       {showStaticPresentation ? (
         <div className="video-presentation-card" data-testid="phase-static-treatment">
           <p className="video-presentation-kicker">

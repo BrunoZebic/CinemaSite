@@ -21,6 +21,11 @@
   --ritual-fade-duration: 650ms;
   --ritual-room-transition-duration: 750ms;
   --ritual-player-transition-duration: 1400ms;
+  --ritual-house-lights-duration: 3200ms;
+  /* Filament: quick to glow, slow to reach full brightness. */
+  --lamp-warm-up: cubic-bezier(0.3, 0.05, 0.25, 1);
+  /* Motorised traveller curtain: run up, constant speed, brake to a stop. */
+  --curtain-motor: cubic-bezier(0.42, 0.04, 0.45, 0.98);
 }
 
 * {
@@ -73,8 +78,8 @@ a {
     radial-gradient(56% 42% at 86% -4%, rgba(226, 195, 141, 0.14) 0%, transparent 70%),
     radial-gradient(75% 48% at 50% 108%, rgba(68, 22, 38, 0.36) 0%, transparent 68%);
   transition:
-    opacity var(--ritual-room-transition-duration) ease,
-    background var(--ritual-room-transition-duration) ease;
+    opacity var(--ritual-house-lights-duration) ease,
+    background var(--ritual-house-lights-duration) ease;
 }
 
 .hall-grain {
@@ -85,7 +90,7 @@ a {
   opacity: 0.032;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
   background-repeat: repeat;
-  transition: opacity var(--ritual-room-transition-duration) ease;
+  transition: opacity var(--ritual-house-lights-duration) ease;
 }
 
 .hall-curtain-l,
@@ -97,7 +102,7 @@ a {
   pointer-events: none;
   z-index: 2;
   opacity: 0.9;
-  transition: opacity var(--ritual-room-transition-duration) ease;
+  transition: opacity var(--ritual-house-lights-duration) ease;
 }
 
 .hall-curtain-l {
@@ -259,7 +264,7 @@ a {
   overflow-x: clip;
   animation: ritual-room-enter 720ms ease-out;
   transition:
-    background var(--ritual-room-transition-duration) ease,
+    background var(--ritual-house-lights-duration) ease,
     color var(--ritual-room-transition-duration) ease;
 }
 
@@ -972,11 +977,11 @@ a {
 }
 
 .video-presentation-shell[data-player-transition-kind="to-discussion"] .video-poster-image {
-  animation: optical-print-develop var(--ritual-player-transition-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: optical-print-develop var(--ritual-player-transition-duration) linear both;
 }
 
 .video-presentation-shell[data-player-transition-kind="to-live"] .video-playback-layer {
-  animation: optical-focus-rack var(--ritual-player-transition-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: optical-focus-rack 3000ms linear both;
 }
 
 .video-poster-meta {
@@ -1042,7 +1047,10 @@ a {
 }
 
 /* ==========================================================================
-   Option 5: Grand Palais Optical Gate (Masking Panels + 35mm Gate + Spotlight)
+   Option 5: Grand Palais Optical Gate (Spotlight + 35mm Gate + Lamp + Curtain)
+
+   Durations come from PLAYER_TRANSITION_CHOREOGRAPHY via custom properties;
+   the recorded sounds are cut to the same marks.
    ========================================================================== */
 
 .optical-museum-spot,
@@ -1062,21 +1070,23 @@ a {
     transparent 74%
   );
   opacity: 0;
-  transition: opacity 1100ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 2800ms var(--lamp-warm-up);
 }
 
 .video-presentation-shell[data-phase="DISCUSSION"] .optical-museum-spot {
   opacity: 1;
+  transition-delay: 2400ms;
 }
 
 .video-presentation-shell[data-phase="CLOSED"] .optical-museum-spot {
   opacity: 0.28;
+  transition-delay: 1100ms;
 }
 
 .optical-gate-layer {
   z-index: 4;
   opacity: 0;
-  transition: opacity 720ms ease;
+  transition: opacity 1400ms ease;
 }
 
 .video-presentation-shell[data-phase="WAITING"] .optical-gate-layer {
@@ -1132,6 +1142,8 @@ a {
   color: rgba(226, 195, 141, 0.42);
 }
 
+/* The curtain. Only transforms and opacity move, so phones can composite it. */
+
 .optical-mask-panels {
   z-index: 5;
   overflow: hidden;
@@ -1151,72 +1163,164 @@ a {
     transparent 72%
   );
   opacity: 0;
-  transition: opacity 720ms ease;
+  transition: opacity 1600ms ease;
 }
 
 .video-presentation-shell[data-phase="WAITING"] .optical-seam-glow {
-  opacity: 1;
+  opacity: 0.8;
 }
 
+/*
+ * Each half is 56% wide: 5% hangs outside the frame so the sway never bares an
+ * edge, and 1% overlaps the other half when the curtain is shut.
+ * --curtain-open: how far it has travelled. --curtain-gather: how far the
+ * pleats are pushed together on the track at that point.
+ */
 .optical-mask-left,
 .optical-mask-right {
+  --curtain-open: 97%;
+  --curtain-gather: 0.3;
+  --curtain-shade: 0.5;
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 50%;
-  transition: transform 1150ms cubic-bezier(0.22, 1, 0.36, 1);
+  width: 56%;
+  transition: transform var(--curtain-travel) var(--curtain-motor)
+    var(--curtain-delay);
   will-change: transform;
 }
 
 .optical-mask-left {
-  left: 0;
-  background: linear-gradient(90deg, #070305 0%, #12080c 100%);
-  border-right: 1px solid rgba(226, 195, 141, 0.26);
-  transform: translateX(-100%);
+  --curtain-side: 1;
+  left: -5%;
+  transform: translateX(calc(var(--curtain-open) * -1));
 }
 
+/* The far half takes up its slack a moment later. */
 .optical-mask-right {
-  right: 0;
-  background: linear-gradient(270deg, #070305 0%, #12080c 100%);
-  border-left: 1px solid rgba(226, 195, 141, 0.26);
-  transform: translateX(100%);
+  --curtain-side: -1;
+  right: -5%;
+  transform: translateX(var(--curtain-open));
+  transition-delay: calc(var(--curtain-delay) + 90ms);
 }
 
-.video-presentation-shell[data-phase="WAITING"] .optical-mask-left {
-  transform: translateX(-8%);
+.video-presentation-shell[data-phase="WAITING"] :is(.optical-mask-left, .optical-mask-right) {
+  --curtain-open: 8%;
+  --curtain-gather: 0.96;
+  --curtain-shade: 0.18;
 }
 
-.video-presentation-shell[data-phase="WAITING"] .optical-mask-right {
-  transform: translateX(8%);
+.video-presentation-shell[data-phase="SILENCE"] :is(.optical-mask-left, .optical-mask-right) {
+  --curtain-open: 0%;
+  --curtain-gather: 1;
+  --curtain-shade: 0.62;
 }
 
-.video-presentation-shell[data-phase="LIVE"] .optical-mask-left {
-  transform: translateX(-100%);
+.video-presentation-shell[data-phase="DISCUSSION"] :is(.optical-mask-left, .optical-mask-right) {
+  --curtain-open: 66%;
+  --curtain-gather: 0.52;
+  --curtain-shade: 0.22;
 }
 
-.video-presentation-shell[data-phase="LIVE"] .optical-mask-right {
-  transform: translateX(100%);
+.video-presentation-shell[data-phase="CLOSED"] :is(.optical-mask-left, .optical-mask-right) {
+  --curtain-open: 55%;
+  --curtain-gather: 0.6;
+  --curtain-shade: 0.56;
 }
 
-.video-presentation-shell[data-phase="SILENCE"] .optical-mask-left,
-.video-presentation-shell[data-phase="SILENCE"] .optical-mask-right {
-  transform: translateX(0%);
+.optical-drape {
+  position: absolute;
+  inset: 0;
+  /* Solid, so no light leaks between the hem and the pleats while it sways. */
+  background: #1c0911;
+  /* Shadow the leading edge throws onto the screen. */
+  box-shadow: 0 0 18px 2px rgba(0, 0, 0, 0.55);
+  transform-origin: 50% 0;
+  /* Hands the half's own timing on to the pleats in ::before. */
+  transition: inherit;
+  will-change: transform;
 }
 
-.video-presentation-shell[data-phase="DISCUSSION"] .optical-mask-left {
-  transform: translateX(-72%);
+/* Velvet: uneven pleats, lit from above, darker towards the floor. */
+.optical-drape::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, transparent 16%, transparent 62%, rgba(0, 0, 0, 0.58) 100%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.5) 0%,
+      rgba(255, 176, 176, 0.07) 3.1%,
+      rgba(255, 176, 176, 0.02) 4.6%,
+      rgba(0, 0, 0, 0.5) 7.7%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.34) 0%,
+      transparent 5.2%,
+      rgba(0, 0, 0, 0.12) 8.4%,
+      rgba(0, 0, 0, 0.34) 12.9%
+    ),
+    #4a1524;
+  transform: scaleX(var(--curtain-gather));
+  transition: inherit;
+  will-change: transform;
 }
 
-.video-presentation-shell[data-phase="DISCUSSION"] .optical-mask-right {
-  transform: translateX(72%);
+.optical-mask-left .optical-drape::before {
+  transform-origin: 100% 50%;
 }
 
-.video-presentation-shell[data-phase="CLOSED"] .optical-mask-left {
-  transform: translateX(-60%);
+.optical-mask-right .optical-drape::before {
+  transform-origin: 0% 50%;
 }
 
-.video-presentation-shell[data-phase="CLOSED"] .optical-mask-right {
-  transform: translateX(60%);
+/* House light falling on the cloth, plus the trimmed leading edge. */
+.optical-drape::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #050203;
+  opacity: var(--curtain-shade);
+  transition: opacity var(--ritual-house-lights-duration) ease;
+}
+
+.optical-mask-left .optical-drape {
+  border-right: 2px solid #54422f;
+}
+
+.optical-mask-right .optical-drape {
+  border-left: 2px solid #54422f;
+}
+
+/*
+ * Weight of the cloth: the track pulls the top, the hem trails behind it, then
+ * swings past the stop and comes to rest. --drape-lag is signed by direction.
+ */
+.video-presentation-shell[data-player-transition-kind="to-live"],
+.video-presentation-shell[data-player-transition-kind="to-discussion"] {
+  --drape-lag: 1.7deg;
+}
+
+.video-presentation-shell[data-player-transition-kind="to-silence"] {
+  --drape-lag: -1.7deg;
+}
+
+.video-presentation-shell[data-player-transition-kind="to-closed"] {
+  --drape-lag: -0.7deg;
+}
+
+.video-presentation-shell[data-player-phase-visual-state="transitioning"] .optical-drape {
+  animation:
+    optical-drape-pull var(--curtain-travel) var(--curtain-delay) linear,
+    optical-drape-settle 1200ms calc(var(--curtain-delay) + var(--curtain-travel)) linear;
+}
+
+.video-presentation-shell[data-player-phase-visual-state="transitioning"] .optical-mask-right .optical-drape {
+  animation-delay:
+    calc(var(--curtain-delay) + 90ms),
+    calc(var(--curtain-delay) + var(--curtain-travel) + 90ms);
 }
 
 /* 35mm Changeover Cue Mark (Top-Right Cigarette Burn) */
@@ -1232,43 +1336,76 @@ a {
   box-shadow: 0 0 10px rgba(248, 226, 178, 0.62);
   opacity: 0;
   pointer-events: none;
-  z-index: 16;
+  z-index: 4;
 }
 
-.video-presentation-shell[data-player-transition-kind="to-live"] .optical-cue-dot,
+/* Two marks of four frames each, as on a print: motor cue, then changeover. */
+.video-presentation-shell[data-player-transition-kind="to-live"] .optical-cue-dot {
+  animation: optical-cue-burn 900ms 4250ms linear both;
+}
+
 .video-presentation-shell[data-player-transition-kind="to-silence"] .optical-cue-dot {
-  animation: optical-cue-burn 440ms ease-out both;
+  animation: optical-cue-burn 700ms linear both;
 }
 
-/* Theatrical Phase Transition Curtain */
+/* Projector pre-roll: last seconds of WAITING, lamp strikes behind the curtain */
+
+.video-presentation-shell[data-projector-preroll="true"] .video-waiting-lobby {
+  opacity: 0;
+}
+
+.video-presentation-shell[data-projector-preroll="true"] .optical-seam-glow {
+  opacity: 1;
+}
+
+.video-presentation-shell[data-projector-preroll="true"] .optical-seam-glow,
+.video-presentation-shell[data-projector-preroll="true"] .optical-gate-beam {
+  animation: optical-lamp-strike 4200ms linear both;
+}
+
+/* The lamp, seen as darkness on the picture. It sits behind the curtain. */
 
 .video-transition-overlay {
-  z-index: 6;
+  z-index: 4;
   background: #000000;
   opacity: 0;
   pointer-events: none;
   animation-fill-mode: both;
 }
 
-.video-presentation-shell[data-player-phase-visual-state="transitioning"][data-player-transition-kind="to-live"] .video-transition-overlay,
 .video-presentation-shell[data-player-transition-kind="to-live"] .video-transition-overlay {
-  animation: ritual-black-pulse var(--ritual-player-transition-duration) ease both;
+  animation: ritual-black-pulse 2400ms linear both;
 }
 
-.video-presentation-shell[data-player-phase-visual-state="transitioning"][data-player-transition-kind="to-silence"] .video-transition-overlay,
+/* The picture must be gone fast: SILENCE has started. Not tied to the total. */
 .video-presentation-shell[data-player-transition-kind="to-silence"] .video-transition-overlay {
-  animation: ritual-fade-to-black var(--ritual-player-transition-duration) ease both;
+  animation: ritual-fade-to-black 1200ms linear both;
 }
 
-.video-presentation-shell[data-player-phase-visual-state="transitioning"][data-player-transition-kind="to-discussion"] .video-transition-overlay,
-.video-presentation-shell[data-player-phase-visual-state="transitioning"][data-player-transition-kind="to-closed"] .video-transition-overlay,
-.video-presentation-shell[data-player-transition-kind="to-discussion"] .video-transition-overlay,
+.video-presentation-shell[data-player-transition-kind="to-discussion"] .video-transition-overlay {
+  animation: ritual-black-reveal var(--ritual-player-transition-duration) linear both;
+}
+
 .video-presentation-shell[data-player-transition-kind="to-closed"] .video-transition-overlay {
-  animation: ritual-black-reveal var(--ritual-player-transition-duration) ease both;
+  animation: ritual-lamp-dip var(--ritual-player-transition-duration) linear both;
 }
 
 .video-presentation-shell[data-player-transition-kind="to-silence"] .video-blackout {
-  animation: ritual-blackout-in var(--ritual-player-transition-duration) ease both;
+  animation: ritual-blackout-in var(--ritual-player-transition-duration) linear both;
+}
+
+.video-presentation-shell[data-player-transition-kind="to-discussion"] .video-presentation-card {
+  animation: ritual-card-in 2200ms 3400ms ease both;
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --curtain-motor: linear(
+      0, 0.0011, 0.0084, 0.0259, 0.0557, 0.0979, 0.1504, 0.209, 0.2687, 0.3284,
+      0.3881, 0.4478, 0.5075, 0.5672, 0.6269, 0.6866, 0.7462, 0.8039, 0.8567,
+      0.9022, 0.9391, 0.9666, 0.985, 0.9953, 0.9994, 1
+    );
+  }
 }
 
 /* Absolute SILENCE Blackout (Highest Precedence) */
@@ -1651,9 +1788,7 @@ a {
   );
   text-align: center;
   pointer-events: none;
-  transition:
-    opacity var(--ritual-player-transition-duration) ease,
-    background var(--ritual-player-transition-duration) ease;
+  transition: opacity 1800ms ease;
 }
 
 .video-waiting-title {
@@ -2860,71 +2995,204 @@ a {
   }
 }
 
+/* Dowser opens: the picture climbs out of the dark, as in a cold lamp house. */
 @keyframes ritual-black-pulse {
   0% {
     opacity: 0;
   }
-  20% {
-    opacity: 0.32;
+  8% {
+    opacity: 0.78;
+  }
+  30% {
+    opacity: 0.62;
+  }
+  55% {
+    opacity: 0.26;
+  }
+  80% {
+    opacity: 0.06;
   }
   100% {
     opacity: 0;
   }
 }
 
+/* Lamp off: most of the light goes at once, the afterglow follows. */
 @keyframes ritual-fade-to-black {
   0% {
     opacity: 0;
   }
-  65% {
-    opacity: 0.35;
+  18% {
+    opacity: 0.2;
   }
-  100% {
-    opacity: 0.92;
+  45% {
+    opacity: 0.72;
   }
-}
-
-@keyframes ritual-black-reveal {
-  0% {
-    opacity: 0.65;
-  }
-  30% {
-    opacity: 0.38;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes ritual-blackout-in {
-  0% {
-    opacity: 0;
-  }
-  58% {
-    opacity: 0.08;
+  70% {
+    opacity: 0.93;
   }
   100% {
     opacity: 1;
   }
 }
 
-@keyframes optical-focus-rack {
-  0% {
-    filter: blur(9px) brightness(1.14);
-    transform: scale(1.025);
+/* Stays dark until the curtain has opened a little, then the lamps warm up. */
+@keyframes ritual-black-reveal {
+  0%,
+  24% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0.8;
+  }
+  60% {
+    opacity: 0.38;
+  }
+  80% {
+    opacity: 0.1;
   }
   100% {
-    filter: blur(0px) brightness(1);
-    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes ritual-lamp-dip {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.34;
+  }
+}
+
+/* House light on the closed curtain goes last; opaque before the sound ends. */
+@keyframes ritual-blackout-in {
+  0%,
+  50% {
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.36;
+  }
+  84% {
+    opacity: 0.78;
+  }
+  94%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes ritual-card-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The projectionist pulls focus: soft, slightly past sharp, back, locked. */
+@keyframes optical-focus-rack {
+  0%,
+  14% {
+    filter: blur(7px);
+    transform: translateY(0.35%) scale(1.022);
+  }
+  46% {
+    filter: blur(2px);
+    transform: translateY(-0.16%) scale(1.007);
+  }
+  60% {
+    filter: blur(0.3px);
+    transform: translateY(0.07%) scale(1.001);
+  }
+  74% {
+    filter: blur(1.1px);
+    transform: translateY(-0.03%) scale(1.003);
+  }
+  100% {
+    filter: blur(0px);
+    transform: translateY(0) scale(1);
   }
 }
 
 @keyframes optical-print-develop {
-  0% {
-    filter: grayscale(1) contrast(0.74) brightness(0.5);
+  0%,
+  30% {
+    filter: grayscale(1) contrast(0.74) brightness(0.42);
+  }
+  60% {
+    filter: grayscale(0.7) contrast(0.86) brightness(0.64);
   }
   100% {
-    filter: saturate(0.96) brightness(0.92);
+    filter: grayscale(0) contrast(1) saturate(0.96) brightness(0.92);
+  }
+}
+
+@keyframes optical-drape-pull {
+  0% {
+    transform: skewX(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  24% {
+    transform: skewX(calc(var(--drape-lag, 0deg) * var(--curtain-side)));
+    animation-timing-function: ease-in-out;
+  }
+  66% {
+    transform: skewX(calc(var(--drape-lag, 0deg) * var(--curtain-side) * 0.7));
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: skewX(calc(var(--drape-lag, 0deg) * var(--curtain-side) * -0.55));
+  }
+}
+
+@keyframes optical-drape-settle {
+  0% {
+    transform: skewX(calc(var(--drape-lag, 0deg) * var(--curtain-side) * -0.55));
+    animation-timing-function: ease-in-out;
+  }
+  42% {
+    transform: skewX(calc(var(--drape-lag, 0deg) * var(--curtain-side) * 0.24));
+    animation-timing-function: ease-in-out;
+  }
+  74% {
+    transform: skewX(calc(var(--drape-lag, 0deg) * var(--curtain-side) * -0.09));
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: skewX(0deg);
+  }
+}
+
+/* Xenon igniter: a few hard pulses, then a steady arc. Matches the recording. */
+@keyframes optical-lamp-strike {
+  0% {
+    opacity: 0.72;
+  }
+  1% {
+    opacity: 1;
+  }
+  2.4% {
+    opacity: 0.3;
+  }
+  3.6% {
+    opacity: 1;
+  }
+  5% {
+    opacity: 0.4;
+  }
+  7% {
+    opacity: 0.95;
+  }
+  12% {
+    opacity: 0.7;
+  }
+  45%,
+  100% {
+    opacity: 1;
   }
 }
 
@@ -2938,21 +3206,25 @@ a {
 }
 
 @keyframes optical-cue-burn {
-  0% {
+  0%,
+  2% {
     opacity: 0;
-    transform: scale(0.8);
   }
-  25% {
+  4%,
+  24% {
     opacity: 0.92;
-    transform: scale(1.05);
   }
-  75% {
-    opacity: 0.88;
-    transform: scale(1);
+  28%,
+  70% {
+    opacity: 0;
   }
+  74%,
+  94% {
+    opacity: 0.92;
+  }
+  98%,
   100% {
     opacity: 0;
-    transform: scale(0.92);
   }
 }
 
@@ -2987,6 +3259,8 @@ a {
   .optical-seam-glow,
   .optical-mask-left,
   .optical-mask-right,
+  .optical-drape::before,
+  .optical-drape::after,
   .video-gesture-overlay,
   .video-gesture-cta,
   .iris-outer-ring,
@@ -3009,7 +3283,12 @@ a {
   .video-presentation-shell[data-player-transition-kind="to-silence"] .optical-cue-dot,
   .video-presentation-shell[data-player-transition-kind="to-discussion"] .video-transition-overlay,
   .video-presentation-shell[data-player-transition-kind="to-discussion"] .video-poster-image,
-  .video-presentation-shell[data-player-transition-kind="to-closed"] .video-transition-overlay {
+  .video-presentation-shell[data-player-transition-kind="to-discussion"] .video-presentation-card,
+  .video-presentation-shell[data-player-transition-kind="to-closed"] .video-transition-overlay,
+  .video-presentation-shell[data-player-phase-visual-state="transitioning"] .optical-drape,
+  .video-presentation-shell[data-player-phase-visual-state="transitioning"] .optical-mask-right .optical-drape,
+  .video-presentation-shell[data-projector-preroll="true"] .optical-seam-glow,
+  .video-presentation-shell[data-projector-preroll="true"] .optical-gate-beam {
     animation: none;
   }
 }
@@ -3111,20 +3390,14 @@ a {
     gap: 0.65rem;
   }
 
-  .video-presentation-shell[data-phase="DISCUSSION"] .optical-mask-left {
-    transform: translateX(-86%);
+  .video-presentation-shell[data-phase="DISCUSSION"] :is(.optical-mask-left, .optical-mask-right) {
+    --curtain-open: 78%;
+    --curtain-gather: 0.44;
   }
 
-  .video-presentation-shell[data-phase="DISCUSSION"] .optical-mask-right {
-    transform: translateX(86%);
-  }
-
-  .video-presentation-shell[data-phase="CLOSED"] .optical-mask-left {
-    transform: translateX(-78%);
-  }
-
-  .video-presentation-shell[data-phase="CLOSED"] .optical-mask-right {
-    transform: translateX(78%);
+  .video-presentation-shell[data-phase="CLOSED"] :is(.optical-mask-left, .optical-mask-right) {
+    --curtain-open: 71%;
+    --curtain-gather: 0.49;
   }
 
   .admission-ticket {

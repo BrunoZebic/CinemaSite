@@ -11,8 +11,9 @@ import {
 } from "react";
 import { clampPlaybackTargetSec } from "@/lib/premiere/phase";
 import {
-  PLAYER_PHASE_TRANSITION_DURATION_MS,
+  PLAYER_PHASE_TRANSITION_DURATIONS_MS,
   isPlaybackSurfacePhase,
+  playerTransitionStyleForKind,
   screenVisualStateForPhase,
 } from "@/lib/premiere/presentation";
 import { usePhaseTransition } from "@/lib/premiere/use-phase-transition";
@@ -29,9 +30,6 @@ const SOFT_CORRECTION_WINDOW_MS = 5000;
 const HARD_SEEK_THRESHOLD_SEC = 2;
 const DEFAULT_SOFT_THRESHOLD_SEC = 0.25;
 const NO_RATE_SOFT_THRESHOLD_SEC = 0.5;
-const playerTransitionStyle = {
-  "--ritual-player-transition-duration": `${PLAYER_PHASE_TRANSITION_DURATION_MS}ms`,
-} as CSSProperties;
 
 type VideoSyncPlayerProps = {
   room: string;
@@ -363,7 +361,7 @@ const VideoSyncPlayer = forwardRef<VideoSyncPlayerHandle, VideoSyncPlayerProps>(
     const {
       phaseVisualState: playerPhaseVisualState,
       transitionKind: playerTransitionKind,
-    } = usePhaseTransition(phase, PLAYER_PHASE_TRANSITION_DURATION_MS);
+    } = usePhaseTransition(phase, PLAYER_PHASE_TRANSITION_DURATIONS_MS);
 
     return (
       <div className="video-shell">
@@ -385,7 +383,7 @@ const VideoSyncPlayer = forwardRef<VideoSyncPlayerHandle, VideoSyncPlayerProps>(
             data-player-phase-visual-state={playerPhaseVisualState}
             data-player-transition-kind={playerTransitionKind}
             data-player-fullscreen="false"
-            style={playerTransitionStyle}
+            style={playerTransitionStyleForKind(playerTransitionKind) as CSSProperties}
           >
             <div className="aperture-reg tl" aria-hidden="true" />
             <div className="aperture-reg tr" aria-hidden="true" />
