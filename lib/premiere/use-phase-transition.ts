@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   transitionKindForPhases,
   type PhaseTransitionKind,
@@ -13,47 +13,44 @@ type UsePhaseTransitionResult = {
   phaseVisualState: PhaseVisualState;
 };
 
+/**
+ * `durationMs` may be one number or one per transition kind. Pass a stable
+ * reference: a new object restarts the running transition timer.
+ */
 export function usePhaseTransition(
   phase: PremierePhase,
-  durationMs: number,
+  durationMs: number | Record<PhaseTransitionKind, number>,
 ): UsePhaseTransitionResult {
-  const previousPhaseRef = useRef<PremierePhase>(phase);
-  const [transitionState, setTransitionState] = useState<UsePhaseTransitionResult>({
-    transitionKind: "none",
-    phaseVisualState: "steady",
-  });
+  const [current, setCurrent] = useState<{
+    phase: PremierePhase;
+    transitionKind: PhaseTransitionKind;
+  }>({ phase, transitionKind: "none" });
+
+  // Derived during render so the new phase never paints a frame without its
+  // transition (that frame would show the settled end state, e.g. full black).
+  if (current.phase !== phase) {
+    setCurrent({
+      phase,
+      transitionKind: transitionKindForPhases(current.phase, phase),
+    });
+  }
+
+  const { transitionKind } = current;
+  const activeDurationMs =
+    typeof durationMs === "number" ? durationMs : durationMs[transitionKind];
 
   useEffect(() => {
-    const previousPhase = previousPhaseRef.current;
-    if (previousPhase === phase) {
+    if (transitionKind === "none") {
       return;
     }
-
-    previousPhaseRef.current = phase;
-    const nextTransitionKind = transitionKindForPhases(previousPhase, phase);
-    const publishTimer = window.setTimeout(() => {
-      setTransitionState({
-        transitionKind: nextTransitionKind,
-        phaseVisualState: nextTransitionKind === "none" ? "steady" : "transitioning",
-      });
-    }, 0);
-
-    if (nextTransitionKind === "none") {
-      return () => window.clearTimeout(publishTimer);
-    }
-
     const clearTimer = window.setTimeout(() => {
-      setTransitionState({
-        transitionKind: "none",
-        phaseVisualState: "steady",
-      });
-    }, durationMs);
+      setCurrent({ phase, transitionKind: "none" });
+    }, activeDurationMs);
+    return () => window.clearTimeout(clearTimer);
+  }, [activeDurationMs, phase, transitionKind]);
 
-    return () => {
-      window.clearTimeout(publishTimer);
-      window.clearTimeout(clearTimer);
-    };
-  }, [durationMs, phase]);
-
-  return transitionState;
+  return {
+    transitionKind,
+    phaseVisualState: transitionKind === "none" ? "steady" : "transitioning",
+  };
 }

@@ -41,6 +41,21 @@ export function createIdentity(nicknameInput: string): Identity {
   };
 }
 
+/**
+ * Turns the ticket signature into an identity. An unchanged signature keeps the
+ * current identity, so the viewer stays the same person in chat and moderation.
+ */
+export function identityForSignature(
+  signatureInput: string,
+  current: Identity | null,
+): Identity {
+  if (current && current.nickname === normalizeNickname(signatureInput)) {
+    return current;
+  }
+
+  return createIdentity(signatureInput);
+}
+
 export function getStoredIdentity(): Identity | null {
   if (!hasWindow()) {
     return null;
@@ -77,7 +92,11 @@ export function saveIdentity(identity: Identity): void {
     return;
   }
 
-  window.localStorage.setItem(IDENTITY_STORAGE_KEY, JSON.stringify(identity));
+  try {
+    window.localStorage.setItem(IDENTITY_STORAGE_KEY, JSON.stringify(identity));
+  } catch {
+    // Storage can be full. The viewer still gets in for this visit.
+  }
 }
 
 export function clearIdentity(): void {

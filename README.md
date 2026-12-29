@@ -217,3 +217,7 @@ Overlay fields:
 - `lastResyncAt`
 
 Disable for public event builds.
+
+## Third-Party Media
+
+The transition sounds in `public/sounds/cinema/` are edited from Work With Sounds recordings (CC BY 4.0) and two public-domain door recordings. Sources, authors and changes: [public/sounds/cinema/CREDITS.md](public/sounds/cinema/CREDITS.md).

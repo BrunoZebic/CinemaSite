@@ -38,6 +38,11 @@ import { unlockCinemaTransitionAudio } from "@/lib/video/cinemaTransitionSound";
 import type { PremierePhase, RoomBootstrap } from "@/lib/premiere/types";
 import { formatUnixDateTime } from "@/lib/premiereConfig";
 import type { ChannelHealthStatus } from "@/lib/chat/realtime";
+import {
+  getStoredIdentity,
+  saveIdentity,
+  type Identity,
+} from "@/lib/identity";
 import { useMounted } from "@/lib/useMounted";
 
 type PremiereShellProps = {
@@ -106,6 +111,13 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
   );
   const [channelStatus, setChannelStatus] =
     useState<ChannelHealthStatus>("DISCONNECTED");
+
+  const [signedIdentity, setSignedIdentity] = useState<Identity | null>(null);
+  const storedIdentity = useMemo(
+    () => (mounted ? getStoredIdentity() : null),
+    [mounted],
+  );
+  const identity = signedIdentity ?? storedIdentity;
 
   const screening = bootstrap.screening;
   const phase = useMemo<PremierePhase>(() => {
@@ -450,6 +462,7 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
             room={room}
             roomScheduled={Boolean(screening)}
             hasAccess={hasAccess}
+            identity={identity}
             isHost={isHost}
             chatOpen={chatOpen}
             visualState={chatVisualState}
@@ -485,10 +498,16 @@ export default function PremiereShell({ room, initialBootstrap }: PremiereShellP
       ) : null}
 
       <InviteGateModal
-        open={mounted && Boolean(screening) && !hasAccess}
+        open={mounted && Boolean(screening) && (!hasAccess || !identity)}
         room={room}
-        onSuccess={() => {
-          void refreshBootstrap();
+        needsInviteCode={!hasAccess}
+        identity={identity}
+        onAdmitted={async (nextIdentity) => {
+          saveIdentity(nextIdentity);
+          setSignedIdentity(nextIdentity);
+          if (!hasAccess) {
+            await refreshBootstrap();
+          }
         }}
       />
 

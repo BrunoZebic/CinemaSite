@@ -1,7 +1,6 @@
 import type { PremierePhase } from "@/lib/premiere/types";
 
 export const ROOM_PHASE_TRANSITION_DURATION_MS = 750;
-export const PLAYER_PHASE_TRANSITION_DURATION_MS = 1400;
 
 export type PhaseVisualState = "steady" | "transitioning";
 export type PhaseTransitionKind =
@@ -10,6 +9,66 @@ export type PhaseTransitionKind =
   | "to-silence"
   | "to-discussion"
   | "to-closed";
+
+export type PlayerTransitionChoreography = {
+  /** Total time until the player settles into the new phase. */
+  durationMs: number;
+  /** Time for the motor to take up slack before the curtain moves. */
+  curtainDelayMs: number;
+  /** Time the curtain is in motion, from brake release to end stop. */
+  curtainTravelMs: number;
+};
+
+/**
+ * Single source of truth for how long the cinema machinery takes. The player
+ * hands these to CSS, and scripts/sound/buildCinemaFoley.ts places the recorded
+ * sounds on the same marks. After changing a value, rebuild the sounds.
+ *
+ * Presentation only: nothing here may influence phase or playback timing.
+ */
+export const PLAYER_TRANSITION_CHOREOGRAPHY: Record<
+  PhaseTransitionKind,
+  PlayerTransitionChoreography
+> = {
+  none: { durationMs: 1400, curtainDelayMs: 0, curtainTravelMs: 2400 },
+  "to-live": { durationMs: 5200, curtainDelayMs: 500, curtainTravelMs: 4200 },
+  "to-silence": { durationMs: 5600, curtainDelayMs: 700, curtainTravelMs: 3900 },
+  "to-discussion": {
+    durationMs: 6000,
+    curtainDelayMs: 700,
+    curtainTravelMs: 3400,
+  },
+  "to-closed": { durationMs: 4600, curtainDelayMs: 300, curtainTravelMs: 2000 },
+};
+
+export const PLAYER_PHASE_TRANSITION_DURATIONS_MS: Record<
+  PhaseTransitionKind,
+  number
+> = {
+  none: PLAYER_TRANSITION_CHOREOGRAPHY.none.durationMs,
+  "to-live": PLAYER_TRANSITION_CHOREOGRAPHY["to-live"].durationMs,
+  "to-silence": PLAYER_TRANSITION_CHOREOGRAPHY["to-silence"].durationMs,
+  "to-discussion": PLAYER_TRANSITION_CHOREOGRAPHY["to-discussion"].durationMs,
+  "to-closed": PLAYER_TRANSITION_CHOREOGRAPHY["to-closed"].durationMs,
+};
+
+/** The projector is started this long before the film, while still WAITING. */
+export const PROJECTOR_PREROLL_MS = 4200;
+
+export type PlayerTransitionStyle = Record<`--${string}`, string>;
+
+export function playerTransitionStyleForKind(
+  kind: PhaseTransitionKind,
+): PlayerTransitionStyle {
+  const { durationMs, curtainDelayMs, curtainTravelMs } =
+    PLAYER_TRANSITION_CHOREOGRAPHY[kind];
+  return {
+    "--ritual-player-transition-duration": `${durationMs}ms`,
+    "--curtain-delay": `${curtainDelayMs}ms`,
+    "--curtain-travel": `${curtainTravelMs}ms`,
+  };
+}
+
 export type ScreenVisualState =
   | "waiting-static"
   | "live-motion"

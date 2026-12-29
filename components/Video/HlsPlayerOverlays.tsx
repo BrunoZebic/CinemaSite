@@ -1,8 +1,10 @@
 "use client";
 
+import { useId } from "react";
+import Countdown from "@/components/Countdown";
 import type { PremierePhase } from "@/lib/premiere/types";
 import type { GestureOverlayPhase } from "@/lib/video/hlsCoordinatorTypes";
-import { phasePresentationMessage } from "@/lib/video/hlsPresentationState";
+import { doorwayCopy, phasePresentationMessage } from "@/lib/video/hlsPresentationState";
 
 type HlsPlayerOverlaysProps = {
   phase: PremierePhase;
@@ -14,6 +16,8 @@ type HlsPlayerOverlaysProps = {
   showSilenceBlackout: boolean;
   showGestureOverlay: boolean;
   gestureOverlayPhase: GestureOverlayPhase;
+  hasEntered: boolean;
+  premiereStartUnixMs: number;
   showWaitingLobbyOverlay: boolean;
   showRecoveryOverlay: boolean;
   onOverlayPlaybackTap: () => void;
@@ -30,11 +34,16 @@ export default function HlsPlayerOverlays({
   showSilenceBlackout,
   showGestureOverlay,
   gestureOverlayPhase,
+  hasEntered,
+  premiereStartUnixMs,
   showWaitingLobbyOverlay,
   showRecoveryOverlay,
   onOverlayPlaybackTap,
   onManualRecoveryRetry,
 }: HlsPlayerOverlaysProps) {
+  const doorwayId = useId();
+  const doorway = doorwayCopy(phase, hasEntered);
+
   return (
     <>
       {showPosterLayer ? (
@@ -60,21 +69,25 @@ export default function HlsPlayerOverlays({
         </div>
       ) : null}
 
-      {/* Option 5: Grand Palais Optical Gate (Masking Panels + 35mm Gate + Museum Spotlight + Cue Dot) */}
+      {/* Option 5: Grand Palais Optical Gate (Museum Spotlight + 35mm Gate + Cue Dot + Lamp + Curtain) */}
       <div className="optical-museum-spot" aria-hidden="true" />
       <div className="optical-gate-layer" aria-hidden="true">
         <div className="optical-gate-beam" />
         <div className="optical-gate-reticle" />
         <span className="optical-gate-stamp">24 FPS · 35MM GATE</span>
       </div>
+      <div className="optical-cue-dot" aria-hidden="true" />
+      {/* The lamp: darkness on the picture, behind the curtain. */}
+      <div className="video-transition-overlay" aria-hidden="true" />
       <div className="optical-mask-panels" aria-hidden="true">
         <div className="optical-seam-glow" />
-        <div className="optical-mask-left" />
-        <div className="optical-mask-right" />
+        <div className="optical-mask-left">
+          <div className="optical-drape" />
+        </div>
+        <div className="optical-mask-right">
+          <div className="optical-drape" />
+        </div>
       </div>
-      <div className="optical-cue-dot" aria-hidden="true" />
-
-      <div className="video-transition-overlay" aria-hidden="true" />
       {showStaticPresentation ? (
         <div className="video-presentation-card" data-testid="phase-static-treatment">
           <p className="video-presentation-kicker">
@@ -108,32 +121,44 @@ export default function HlsPlayerOverlays({
           <button
             type="button"
             data-testid="gesture-play-cta"
-            className="video-gesture-cta iris-seal"
+            className="doorway"
+            data-film-running={String(phase === "LIVE")}
             onClick={onOverlayPlaybackTap}
-            aria-label="Play"
-            title="Play"
+            aria-labelledby={`${doorwayId}-label`}
+            aria-describedby={`${doorwayId}-hint`}
           >
-            <span className="iris-outer-ring" aria-hidden="true" />
-            <span className="iris-dashed-ring" aria-hidden="true" />
-            <span className="iris-aperture-blades" aria-hidden="true" />
-            <svg
-              className="video-gesture-icon"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M8.5 6.25L18 12L8.5 17.75V6.25Z" fill="currentColor" />
-            </svg>
+            <span className="doorway-scene" aria-hidden="true">
+              <span className="doorway-light" />
+              <span className="doorway-leaf is-left" />
+              <span className="doorway-leaf is-right" />
+              <span className="doorway-frame" />
+              <span className="doorway-sign">{doorway.sign}</span>
+            </span>
+            <span className="doorway-words">
+              <span id={`${doorwayId}-label`} className="doorway-plate">
+                {doorway.label}
+              </span>
+              <span id={`${doorwayId}-hint`} className="doorway-hint">
+                {doorway.hint}
+              </span>
+            </span>
           </button>
         </div>
       ) : null}
       {showWaitingLobbyOverlay ? (
         <div className="video-waiting-lobby" data-testid="waiting-lobby-overlay">
-          <span className="ceremony-roman">Act I · Lobby</span>
-          <div className="ceremony-rule" aria-hidden="true" />
-          <p className="video-waiting-title">Find Your Seat</p>
+          <span className="ceremony-roman">Act I · Inside the Hall</span>
+          <p className="video-waiting-title">You&apos;re In. Take Your Seat.</p>
+          {/* The rail above already announces the countdown. */}
+          <div aria-hidden="true">
+            <Countdown
+              targetUnixMs={premiereStartUnixMs}
+              label="Film in"
+              testId="lobby-countdown"
+            />
+          </div>
           <p className="video-waiting-copy">
-            The projector is warming up. Make yourself comfortable.
+            It starts on its own. Sit back.
           </p>
         </div>
       ) : null}

@@ -92,7 +92,7 @@ export function statusTextForPlaybackStartState(
   state: PlaybackStartState,
 ): string {
   if (state === "PRIMING_REQUIRED") {
-    return "Touch the brass seal to open the lens.";
+    return "The doors are open. Step inside.";
   }
   if (state === "STARTING") {
     return "Warming the lamp...";
@@ -104,7 +104,7 @@ export function statusTextForPlaybackStartState(
     return "Catching the next reel...";
   }
   if (state === "BLOCKED_AUTOPLAY") {
-    return "Touch the screen to roll the reel.";
+    return "The film is running. Touch the doors to step inside.";
   }
   if (state === "DEGRADED") {
     return "The reel slipped — tap to re-thread.";
@@ -189,13 +189,13 @@ export function footerDisplayStateToText(state: FooterDisplayState): string {
     return "The reel slipped — tap to re-thread.";
   }
   if (state === "PRIMING_REQUIRED") {
-    return "Touch the brass seal to open the lens.";
+    return "The doors are open. Step inside.";
   }
   if (state === "AUTOPLAY_BLOCKED") {
-    return "Touch the screen to roll the reel.";
+    return "The film is running. Touch the doors to step inside.";
   }
   if (state === "WAITING_PRIMED") {
-    return "Lens warm. Awaiting curtain rise.";
+    return "You are inside. The film starts on its own.";
   }
   if (state === "STARTING") {
     return "Warming the lamp...";
@@ -210,6 +210,39 @@ export function footerDisplayStateToText(state: FooterDisplayState): string {
     return "Rolling in lockstep with the hall.";
   }
   return "Threading the reel...";
+}
+
+export type DoorwayCopy = {
+  sign: string;
+  /** Visible label and accessible name of the control. */
+  label: string;
+  hint: string;
+};
+
+/** Words on the doors a viewer taps so the browser allows playback. */
+export function doorwayCopy(
+  phase: PremierePhase,
+  hasEntered: boolean,
+): DoorwayCopy {
+  if (phase === "WAITING") {
+    return {
+      sign: "Doors Open",
+      label: "Enter the projection room",
+      hint: "Once inside, the film starts on its own.",
+    };
+  }
+  if (hasEntered) {
+    return {
+      sign: "Film Running",
+      label: "Return to your seat",
+      hint: "You pick up where the hall is now.",
+    };
+  }
+  return {
+    sign: "Film Running",
+    label: "Slip into the projection room",
+    hint: "You join at the scene playing now.",
+  };
 }
 
 export function getPlayAttemptRank(value: LastPlayAttempt | null): number {
