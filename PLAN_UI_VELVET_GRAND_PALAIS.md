@@ -50,7 +50,7 @@ Transform the screening room from a conventional dark web video-player + boxed c
 ### 5. Entry Artifacts & Landing (`InviteGateModal.tsx`, `IdentityModal.tsx`, `app/page.tsx`)
 - **Old-School Vintage Movie Ticket (`InviteGateModal.tsx`):** Authentic warm aged parchment/ivory theater ticket (`.admission-ticket`) floating on the dark velvet hall, with scalloped punch-notches, vintage crimson/sepia double-rule inner border, `"★ ADMIT ONE ★"` header, perforated tear-off stub (`№ 004182 · GRAND PALAIS · ROW A · SEAT 07`), and fountain-pen handwriting input (`[data-testid="invite-code-input"]`, `[data-testid="invite-submit"]`).
 - **Fountain-Pen Handwriting (`app/layout.tsx`, `InviteGateModal.tsx`, `IdentityModal.tsx`, `Composer.tsx`, `MessageList.tsx`):** Load `La_Belle_Aurore` (`--font-handwriting`) so what the viewer writes — ticket code, seating card signature, Ink Baseline draft, and their own notes (`.message-item.is-self`) — appears in authentic old-school fountain-pen handwriting.
-- **Letterpress Seating Card (`IdentityModal.tsx`):** Tactile place card (`.seating-card`) with corner registration ticks, handwritten underline nickname field (`[data-testid="identity-nickname-input"]`), and `"Take Your Seat"` button (`[data-testid="identity-submit"]`).
+- *(Superseded: the seating card is gone; the viewer signs the ticket instead. See `PLAN_KINO_TRANSITIONS_REAL_WEIGHT.md`, second addendum.)* **Letterpress Seating Card (`IdentityModal.tsx`):** Tactile place card (`.seating-card`) with corner registration ticks, handwritten underline nickname field (`[data-testid="identity-nickname-input"]`), and `"Take Your Seat"` button (`[data-testid="identity-submit"]`).
 - **Festival Programme Landing (`app/page.tsx`):** Minimalist Grand Palais velvet admission programme card leading into `/premiere/demo`.
 - **Collapsible Sync Debug Pill (`PremiereShell.tsx`):** Starts collapsed as a discreet bottom-left `Debug · <PHASE>` toggle when `NEXT_PUBLIC_SYNC_DEBUG=true` so it never obscures the Optical Bench.
 - **Roleplay Projector Status Copy (`lib/video/hlsPresentationState.ts`, `tests/hls/room-playback.spec.ts`):** Update video status lines (`Warming the lamp...`, `Matching the projector...`, `Catching the next reel...`, `Rolling in lockstep with the hall.`, `Touch the brass seal to open the lens.`, etc.) while preserving `data-footer-display-state` semantics and E2E assertions.
@@ -76,7 +76,7 @@ All existing `data-testid`, `data-*`, and ARIA contracts must remain 100% intact
 - `player-presentation-shell` (`data-phase`, `data-screen-visual-state`, `data-player-phase-visual-state`, `data-player-transition-kind`, `data-player-fullscreen`, `data-player-chrome-visible`)
 - `hls-video`, `gesture-play-cta`, `waiting-lobby-overlay`, `silence-blackout`, `recovery-retry`, `subtitle-toggle` (`aria-pressed`), `fullscreen-toggle`, `phase-poster-image`, `phase-static-treatment`, `video-status-note` (`data-footer-display-state`)
 - `chat-panel` (`data-chat-open`, `data-chat-phase`, `data-chat-visual-state`), `chat-composer-input` (disabled in `SILENCE`/`CLOSED`, editable in `DISCUSSION`), `chat-toggle`
-- `invite-code-input`, `invite-submit`, `identity-nickname-input`, `identity-submit`
+- `invite-code-input`, `invite-submit`, `identity-nickname-input` (now the signature field on the ticket; `identity-submit` is gone with the seating card)
 - `SILENCE` absolute precedence: zero controls, zero CTAs, zero margin text peeking through.
 - No changes to playback coordinator semantics, sync logic, API routes, or auth.
 

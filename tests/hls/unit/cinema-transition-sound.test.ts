@@ -76,11 +76,16 @@ function createFakeAudioContext(
   return { ctx: ctx as unknown as AudioContext, started, gains };
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+const settle = async () => {
+  for (let turn = 0; turn < 10; turn += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  }
+};
 
 beforeEach(() => {
   clockSkewMs = 0;
-  performance.now = () => originalNow() + clockSkewMs;
+  // A frozen clock: only a test may make a cue late, not a busy machine.
+  performance.now = () => 1_000 + clockSkewMs;
   globalThis.fetch = (async (url: string) => {
     const cue = CUE_IDS.find((id) => CINEMA_CUES[id].url === url);
     assert.ok(cue, `unexpected request: ${url}`);

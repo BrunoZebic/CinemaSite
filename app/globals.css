@@ -2505,7 +2505,7 @@ a {
 }
 
 /* ==========================================================================
-   Letterpress Entry Artifacts (Admission Ticket & Seating Card)
+   Entry Artifact (Admission Ticket)
    ========================================================================== */
 
 .identity-backdrop,
@@ -2520,14 +2520,17 @@ a {
 .identity-modal {
   position: fixed;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.5rem;
   z-index: 45;
 }
 
 .admission-ticket {
   position: relative;
+  /* Centred when it fits, scrollable from its top edge when it does not. */
+  margin: auto;
   width: min(600px, 100%);
   display: grid;
   grid-template-columns: 1fr 132px;
@@ -2674,9 +2677,10 @@ a {
   color: #1A1424;
   font-family: var(--font-handwriting), Georgia, cursive;
   font-size: 1.7rem;
-  line-height: 1.15;
+  /* Tall enough for the pen strokes above and below the line. */
+  height: 2.9rem;
   letter-spacing: 0.02em;
-  padding: 0.3rem 0.15rem 0.2rem;
+  padding: 0 0.15rem;
   border-bottom: 1.5px dotted rgba(88, 48, 34, 0.72);
   background: transparent;
 }
@@ -2691,13 +2695,31 @@ a {
   border-bottom-color: #6B1D2C;
 }
 
+.ticket-form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.ticket-signature-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.ticket-signature-mark {
+  font-family: var(--font-heading), Georgia, serif;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: #8C2332;
+}
+
 .admission-ticket .identity-error {
   color: #8E1F2D;
   font-weight: 500;
 }
 
 .ticket-footer-row {
-  margin-top: 1rem;
+  margin-top: 0.15rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2787,30 +2809,6 @@ a {
   color: #6B1D2C;
 }
 
-.seating-handwritten-input {
-  font-family: var(--font-handwriting), Georgia, cursive;
-  font-size: 1.65rem;
-  line-height: 1.2;
-  letter-spacing: 0.02em;
-  color: #F4E6CE;
-  padding: 0.35rem 0 0.22rem;
-}
-
-.seating-handwritten-input::placeholder {
-  font-family: var(--font-handwriting), Georgia, cursive;
-  font-size: 1.4rem;
-}
-
-.seating-card,
-.identity-card {
-  position: relative;
-  width: min(440px, 100%);
-  padding: 2.1rem 2rem;
-  background: linear-gradient(160deg, #1E0E15 0%, #11060B 100%);
-  border: 1px solid var(--hairline-strong);
-  box-shadow: 0 34px 76px rgba(0, 0, 0, 0.78);
-}
-
 .ticket-eyebrow {
   margin: 0;
   font-family: var(--font-mono), monospace;
@@ -2820,8 +2818,7 @@ a {
   color: var(--champagne-dim);
 }
 
-.ticket-title,
-.identity-title {
+.ticket-title {
   margin: 0.45rem 0 0;
   font-family: var(--font-heading), Georgia, serif;
   font-weight: 400;
@@ -2830,16 +2827,14 @@ a {
   color: var(--ivory);
 }
 
-.ticket-copy,
-.identity-copy {
+.ticket-copy {
   margin: 0.55rem 0 1.4rem;
   color: var(--taupe);
   font-size: 0.86rem;
   line-height: 1.55;
 }
 
-.ticket-field,
-.identity-field {
+.ticket-field {
   display: grid;
   gap: 0.38rem;
 }
@@ -2882,8 +2877,7 @@ a {
   line-height: 1.4;
 }
 
-.ticket-admit,
-.identity-submit {
+.ticket-admit {
   margin-top: 1.35rem;
   display: inline-flex;
   align-items: center;
@@ -2906,17 +2900,14 @@ a {
 }
 
 .ticket-admit:hover:not(:disabled),
-.ticket-admit:focus-visible:not(:disabled),
-.identity-submit:hover:not(:disabled),
-.identity-submit:focus-visible:not(:disabled) {
+.ticket-admit:focus-visible:not(:disabled) {
   background: rgba(226, 195, 141, 0.15);
   border-color: var(--champagne);
   color: var(--ivory);
   outline: none;
 }
 
-.ticket-admit:disabled,
-.identity-submit:disabled {
+.ticket-admit:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -3550,6 +3541,11 @@ a {
 
   .ticket-inner-frame {
     padding: 1.15rem 1.05rem;
+  }
+
+  .admission-ticket .ticket-admit {
+    width: 100%;
+    min-height: 2.9rem;
   }
 
   .ticket-stub {

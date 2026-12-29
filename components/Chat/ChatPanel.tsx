@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MessageList from "@/components/Chat/MessageList";
 import Composer from "@/components/Chat/Composer";
-import IdentityModal from "@/components/Identity/IdentityModal";
 import { muteUser, getMutedUsers } from "@/lib/chat/moderation";
 import {
   createRoomRealtimeClient,
@@ -16,12 +15,7 @@ import {
   validateMessageBeforeSend,
 } from "@/lib/chat/rateLimit";
 import type { ChatMessage, HostActionEvent } from "@/lib/chat/types";
-import {
-  getStoredIdentity,
-  identitySignature,
-  saveIdentity,
-  type Identity,
-} from "@/lib/identity";
+import { identitySignature, type Identity } from "@/lib/identity";
 import type { ChatVisualState } from "@/lib/premiere/presentation";
 import type { PremierePhase } from "@/lib/premiere/types";
 import { hasSupabaseConfig } from "@/lib/supabaseClient";
@@ -33,6 +27,7 @@ type ChatPanelProps = {
   room: string;
   roomScheduled: boolean;
   hasAccess: boolean;
+  identity: Identity | null;
   isHost: boolean;
   chatOpen: boolean;
   visualState: ChatVisualState;
@@ -84,6 +79,7 @@ export default function ChatPanel({
   room,
   roomScheduled,
   hasAccess,
+  identity,
   isHost,
   chatOpen,
   visualState,
@@ -94,9 +90,6 @@ export default function ChatPanel({
   onChannelStatusChange,
 }: ChatPanelProps) {
   const mounted = useMounted();
-  const [identityOverride, setIdentityOverride] = useState<Identity | null>(
-    null,
-  );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [sessionMutedUsers, setSessionMutedUsers] = useState<Set<string>>(
@@ -119,12 +112,6 @@ export default function ChatPanel({
   const reconnectingRef = useRef(false);
   const reconnectAttemptsRef = useRef(0);
   const realtimeConfigured = hasSupabaseConfig();
-
-  const storedIdentity = useMemo(
-    () => (mounted ? getStoredIdentity() : null),
-    [mounted],
-  );
-  const identity = identityOverride ?? storedIdentity;
 
   const storedMutedUsers = useMemo(
     () => (mounted ? getMutedUsers() : new Set<string>()),
@@ -389,7 +376,7 @@ export default function ChatPanel({
             : friendlyChannelStatus(channelStatus);
 
   const composerHelpText = !identity
-    ? "Sign the guestbook to pass a note."
+    ? "Sign your ticket to pass a note."
     : !hasAccess
       ? "Hand your ticket to the usher first."
       : !chatOpen
@@ -402,7 +389,7 @@ export default function ChatPanel({
 
   async function handleSend(rawText: string): Promise<void> {
     if (!identity) {
-      setNotice("Pick a nickname first.");
+      setNotice("Sign your ticket first.");
       return;
     }
 
@@ -469,12 +456,6 @@ export default function ChatPanel({
 
     setClockMs(persistedMessage.ts);
     setMessages((current) => appendUniqueMessage(current, persistedMessage));
-    setNotice(null);
-  }
-
-  function handleIdentitySave(nextIdentity: Identity): void {
-    saveIdentity(nextIdentity);
-    setIdentityOverride(nextIdentity);
     setNotice(null);
   }
 
@@ -625,10 +606,6 @@ export default function ChatPanel({
         maxChars={maxMessageChars}
         helperText={composerHelpText}
         onSend={handleSend}
-      />
-      <IdentityModal
-        open={mounted && hasAccess && !identity}
-        onSave={handleIdentitySave}
       />
     </section>
   );

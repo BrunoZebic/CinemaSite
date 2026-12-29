@@ -338,34 +338,25 @@ async function attachDiagnostics(
   await writeFile(testInfo.outputPath(`room-${stage}-diagnostics.json`), body, "utf8");
 }
 
-async function completeInviteFlow(page: Page): Promise<void> {
+const TICKET_SIGNATURE = "Week4Tester";
+
+async function completeInviteFlow(
+  page: Page,
+  inviteCode: string = INVITE_CODE,
+): Promise<void> {
   const inviteInput = page.getByTestId("invite-code-input");
+  const signatureInput = page.getByTestId("identity-nickname-input");
   await expect(inviteInput).toBeVisible({
     timeout: 20_000,
   });
-  await inviteInput.fill(INVITE_CODE);
+  await inviteInput.fill(inviteCode);
+  await signatureInput.fill(TICKET_SIGNATURE);
   await page.getByTestId("invite-submit").click();
   await expect(inviteInput).toBeHidden({
     timeout: 20_000,
   });
-}
-
-async function maybeHandleIdentityModal(page: Page): Promise<void> {
-  const identityInput = page.getByTestId("identity-nickname-input");
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const visible = await identityInput.isVisible().catch(() => false);
-    if (!visible) {
-      await page.waitForTimeout(200);
-      continue;
-    }
-
-    await identityInput.fill("Week4Tester");
-    await page.getByTestId("identity-submit").click();
-    await expect(identityInput).toBeHidden({
-      timeout: 10_000,
-    });
-    return;
-  }
+  // One ticket, no second screen asking for a nickname.
+  await expect(signatureInput).toBeHidden();
 }
 
 async function maybeAttachGestureProofAdvisory(
@@ -993,7 +984,6 @@ test.describe("Room Playback", () => {
       waitUntil: "domcontentloaded",
     });
     await completeInviteFlow(page);
-    await maybeHandleIdentityModal(page);
     await skipIfRoomNotPlayable(page);
 
     const gestureContext = await performGestureHandshake(page, testInfo);
@@ -1029,7 +1019,6 @@ test.describe("Room Playback", () => {
       waitUntil: "domcontentloaded",
     });
     await completeInviteFlow(page);
-    await maybeHandleIdentityModal(page);
     await skipIfRoomNotPlayable(page);
 
     const firstGestureContext = await performGestureHandshake(page, testInfo);
@@ -1056,10 +1045,11 @@ test.describe("Room Playback", () => {
     await page.reload({
       waitUntil: "domcontentloaded",
     });
-    await maybeHandleIdentityModal(page);
-    await expect(page.getByTestId("invite-code-input")).toBeHidden({
+    await expect(page.locator(".ledger-presence")).toContainText(TICKET_SIGNATURE, {
       timeout: 10_000,
     });
+    await expect(page.getByTestId("invite-code-input")).toBeHidden();
+    await expect(page.getByTestId("identity-nickname-input")).toBeHidden();
 
     const video = page.getByTestId("hls-video");
     await expect(video).toBeVisible({
@@ -1173,14 +1163,6 @@ function subtitleRoomUrl(): string {
   return `${BASE_URL.replace(/\/+$/, "")}/premiere/${encodeURIComponent(SUBTITLE_ROOM)}`;
 }
 
-async function completeInviteFlowWithCode(page: Page, code: string): Promise<void> {
-  const inviteInput = page.getByTestId("invite-code-input");
-  await expect(inviteInput).toBeVisible({ timeout: 20_000 });
-  await inviteInput.fill(code);
-  await page.getByTestId("invite-submit").click();
-  await expect(inviteInput).toBeHidden({ timeout: 20_000 });
-}
-
 async function skipIfSubtitleRoomNotPlayable(page: Page): Promise<void> {
   const phase = await page
     .getByTestId("phase-badge")
@@ -1201,8 +1183,7 @@ test.describe("Subtitle Toggle", () => {
     testInfo,
   ) => {
     await page.goto(subtitleRoomUrl(), { waitUntil: "domcontentloaded" });
-    await completeInviteFlowWithCode(page, SUBTITLE_INVITE_CODE);
-    await maybeHandleIdentityModal(page);
+    await completeInviteFlow(page, SUBTITLE_INVITE_CODE);
     await skipIfSubtitleRoomNotPlayable(page);
 
     const gestureContext = await performGestureHandshake(page, testInfo);

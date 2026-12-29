@@ -63,3 +63,25 @@ Schema, API, auth, token, dependency, or phase-machine changes. Curtain for the 
 6. **Reduced motion:** the doors disappear at once.
 
 SILENCE precedence, priming, sync and film start are unchanged.
+
+---
+
+## Addendum 2026-12-30 (second): one ticket, signed by the viewer
+
+**Goal (owner's words):** "i dont like having two differenr screens when entering, maybe adding another field to the ticket screen, like a your signature, which serves as your nickname".
+
+1. **One entry screen.** `IdentityModal` is removed. The ticket (`InviteGateModal`) has a required "Your Signature" field; its value is the nickname. The rules in `lib/identity.ts` and on the server stay as they are.
+2. **When the ticket is shown:**
+
+| Access | Saved nickname | Viewer sees |
+|---|---|---|
+| no | no | ticket with "The Word" and an empty signature |
+| no | yes | ticket with "The Word" and the saved signature filled in |
+| yes (valid cookie, or room without invite) | no | the same ticket with only the signature; no request is sent |
+| yes | yes | no ticket |
+
+3. **Order.** The signature is checked before the code is sent. It is saved only after the usher accepts the code.
+4. **Identity is owned by `PremiereShell`** and passed to `ChatPanel`. Storage key and format do not change, so saved nicknames keep working. An unchanged signature keeps the same `avatarSeed`; a changed one makes a new identity, as before. If the phone cannot save it (storage full), the signature lasts for that visit.
+5. **Phone keyboard.** The ticket layer follows the visible area (`visualViewport`) and scrolls, so both fields and the button can be reached. The invite word is no longer auto-capitalised or auto-corrected.
+
+The access API, tokens, cookies, film start and sync are unchanged.
