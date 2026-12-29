@@ -1150,6 +1150,75 @@ test.describe("Room Playback", () => {
   });
 });
 
+test.describe("Touch Player Controls", () => {
+  test.skip(!INVITE_CODE, "Missing HLS_TEST_INVITE_CODE.");
+  test.use({ hasTouch: true });
+
+  test("one tap shows the controls, the next one hides them", async (
+    { page, browserName },
+    testInfo,
+  ) => {
+    test.skip(browserName !== "chromium", "Real touch input is Chromium only.");
+
+    await page.goto(roomUrl(), {
+      waitUntil: "domcontentloaded",
+    });
+    await completeInviteFlow(page);
+    await skipIfRoomNotPlayable(page);
+    await performGestureHandshake(page, testInfo);
+    await expect(page.getByTestId("gesture-play-cta")).toHaveCount(0, {
+      timeout: 10_000,
+    });
+    // Park the mouse of the handshake, so only touch acts on the player.
+    await page.mouse.move(0, 0);
+
+    const shell = page.getByTestId("player-presentation-shell");
+    const expectControls = async (visible: boolean) => {
+      await expect(shell).toHaveAttribute(
+        "data-player-chrome-visible",
+        String(visible),
+        { timeout: 10_000 },
+      );
+    };
+    const isMuted = () =>
+      page
+        .getByTestId("hls-video")
+        .evaluate((element) => (element as HTMLVideoElement).muted);
+    const box = await shell.boundingBox();
+    if (!box) {
+      throw new Error("The player has no size.");
+    }
+    const tapAt = (x: number, y: number) =>
+      page.touchscreen.tap(box.x + box.width * x, box.y + box.height * y);
+
+    await expectControls(false);
+    await tapAt(0.5, 0.4);
+    await expectControls(true);
+    // A second tap within 350 ms counts as part of the first.
+    await page.waitForTimeout(500);
+    await tapAt(0.5, 0.4);
+    await expectControls(false);
+
+    // Tap where the hidden buttons are: it may only show them.
+    const mutedBefore = await isMuted();
+    for (const testId of ["fullscreen-toggle", "mute-toggle"]) {
+      const button = await page.getByTestId(testId).boundingBox();
+      if (!button) {
+        throw new Error(`${testId} has no position.`);
+      }
+      await page.touchscreen.tap(
+        button.x + button.width / 2,
+        button.y + button.height / 2,
+      );
+      await expectControls(true);
+      await expect(shell).toHaveAttribute("data-player-fullscreen", "false");
+      expect(await isMuted()).toBe(mutedBefore);
+      // Left alone, they fade by themselves.
+      await expectControls(false);
+    }
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Subtitle toggle tests — requires a subtitle-enabled room
 // ---------------------------------------------------------------------------

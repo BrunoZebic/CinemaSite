@@ -1,26 +1,57 @@
 "use client";
 
-import { type RefObject, useCallback, useEffect, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  canOfferFullscreen,
+  detectPlayerFullscreenMode,
+  type PlayerFullscreenMode,
+} from "@/lib/video/playerFullscreen";
 
 type FullscreenDocument = Document & {
   webkitExitFullscreen?: () => void;
   webkitFullscreenElement?: Element | null;
+  webkitFullscreenEnabled?: boolean;
 };
 
-type WebkitFullscreenDiv = HTMLDivElement & {
+type WebkitFullscreenElement = HTMLElement & {
   webkitRequestFullscreen?: () => void;
 };
 
 type WebkitFullscreenVideo = HTMLVideoElement & {
+  webkitDisplayingFullscreen?: boolean;
   webkitEnterFullscreen?: () => void;
-  webkitRequestFullscreen?: () => void;
+  webkitExitFullscreen?: () => void;
 };
 
-export function usePlayerFullscreen(
-  playerShellRef: RefObject<HTMLDivElement | null>,
-  getVideoElement: () => HTMLVideoElement | null,
-) {
+const subscribeToNothing = () => () => {};
+const readFullscreenMode = (): PlayerFullscreenMode =>
+  detectPlayerFullscreenMode({
+    document: document as FullscreenDocument,
+    element: HTMLElement.prototype as WebkitFullscreenElement,
+    video: HTMLVideoElement.prototype as WebkitFullscreenVideo,
+  });
+const readServerFullscreenMode = (): PlayerFullscreenMode => "none";
+
+export function usePlayerFullscreen(params: {
+  playerShellRef: RefObject<HTMLDivElement | null>;
+  getVideoElement: () => HTMLVideoElement | null;
+  isCurtainOpen: boolean;
+  hasVideoMetadata: boolean;
+}) {
+  const { playerShellRef, getVideoElement, isCurtainOpen, hasVideoMetadata } =
+    params;
   const [isPresentationFullscreen, setIsPresentationFullscreen] = useState(false);
+  const mode = useSyncExternalStore(
+    subscribeToNothing,
+    readFullscreenMode,
+    readServerFullscreenMode,
+  );
 
   useEffect(() => {
     if (typeof document === "undefined") {
@@ -52,19 +83,33 @@ export function usePlayerFullscreen(
     };
   }, [playerShellRef]);
 
+  // The system's player covers the curtain and SILENCE, so it ends with the film.
+  useEffect(() => {
+    if (mode !== "video-only" || isCurtainOpen) {
+      return;
+    }
+    const video = getVideoElement() as WebkitFullscreenVideo | null;
+    if (video?.webkitDisplayingFullscreen) {
+      video.webkitExitFullscreen?.();
+    }
+  }, [getVideoElement, isCurtainOpen, mode]);
+
   const handleFullscreen = useCallback(() => {
-    const playerShell = playerShellRef.current;
-    const video = getVideoElement();
-    if (!playerShell && !video) {
+    if (mode === "video-only") {
+      (getVideoElement() as WebkitFullscreenVideo | null)?.webkitEnterFullscreen?.();
+      return;
+    }
+
+    const playerShell = playerShellRef.current as WebkitFullscreenElement | null;
+    if (mode === "none" || !playerShell) {
       return;
     }
 
     const fullscreenDocument = document as FullscreenDocument;
-    const shellElement = playerShell as WebkitFullscreenDiv | null;
     const activeFullscreenElement =
       document.fullscreenElement ?? fullscreenDocument.webkitFullscreenElement ?? null;
 
-    if (playerShell && activeFullscreenElement === playerShell) {
+    if (activeFullscreenElement === playerShell) {
       if (document.exitFullscreen) {
         void document.exitFullscreen();
         return;
@@ -73,35 +118,20 @@ export function usePlayerFullscreen(
       return;
     }
 
-    if (shellElement?.requestFullscreen) {
-      void shellElement.requestFullscreen();
+    if (playerShell.requestFullscreen) {
+      void playerShell.requestFullscreen();
       return;
     }
-
-    if (shellElement?.webkitRequestFullscreen) {
-      shellElement.webkitRequestFullscreen();
-      return;
-    }
-
-    if (!video) {
-      return;
-    }
-
-    if (video.requestFullscreen) {
-      void video.requestFullscreen();
-      return;
-    }
-
-    const webkitVideo = video as WebkitFullscreenVideo;
-    if (webkitVideo.webkitRequestFullscreen) {
-      webkitVideo.webkitRequestFullscreen();
-    } else if (webkitVideo.webkitEnterFullscreen) {
-      webkitVideo.webkitEnterFullscreen();
-    }
-  }, [getVideoElement, playerShellRef]);
+    playerShell.webkitRequestFullscreen?.();
+  }, [getVideoElement, mode, playerShellRef]);
 
   return {
     isPresentationFullscreen,
+    isFullscreenOffered: canOfferFullscreen({
+      mode,
+      isCurtainOpen,
+      hasVideoMetadata,
+    }),
     handleFullscreen,
   };
 }

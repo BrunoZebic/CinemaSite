@@ -45,6 +45,7 @@ import {
   deriveFooterDisplayState,
   footerDisplayStateToText,
 } from "@/lib/video/hlsPresentationState";
+import { isCurtainFullyOpen } from "@/lib/video/playerFullscreen";
 
 type HlsSyncPlayerProps = {
   room: string;
@@ -268,10 +269,16 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
       !showGestureOverlay &&
       !showRecoveryOverlay;
 
-    const { isPresentationFullscreen, handleFullscreen } = usePlayerFullscreen(
-      playerShellRef,
-      coordinator.getVideoElement,
-    );
+    const { isPresentationFullscreen, isFullscreenOffered, handleFullscreen } =
+      usePlayerFullscreen({
+        playerShellRef,
+        getVideoElement: coordinator.getVideoElement,
+        isCurtainOpen: isCurtainFullyOpen({
+          stagePhase,
+          isStageMoving: playerPhaseVisualState === "transitioning",
+        }),
+        hasVideoMetadata: snapshot.readyState >= 1,
+      });
 
     const isGestureDismissing =
       showPlaybackSurface &&
@@ -286,7 +293,9 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
       handlePlayerShellPointerEnter,
       handlePlayerShellPointerMove,
       handlePlayerShellPointerDownCapture,
+      handlePlayerShellPointerEndCapture,
       handlePlayerShellPointerLeave,
+      handlePlayerShellClick,
       handlePlayerShellFocusCapture,
       handlePlayerShellBlurCapture,
     } = usePlayerChromeAutoHide({
@@ -383,7 +392,10 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
             onPointerEnter={handlePlayerShellPointerEnter}
             onPointerMove={handlePlayerShellPointerMove}
             onPointerDownCapture={handlePlayerShellPointerDownCapture}
+            onPointerUpCapture={handlePlayerShellPointerEndCapture}
+            onPointerCancelCapture={handlePlayerShellPointerEndCapture}
             onPointerLeave={handlePlayerShellPointerLeave}
+            onClick={handlePlayerShellClick}
             onFocusCapture={handlePlayerShellFocusCapture}
             onBlurCapture={handlePlayerShellBlurCapture}
           >
@@ -428,6 +440,7 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
               volume={snapshot.volume}
               hasSubtitleTrack={snapshot.hasSubtitleTrack}
               subtitlesEnabled={snapshot.subtitlesEnabled}
+              isFullscreenOffered={isFullscreenOffered}
               isPresentationFullscreen={isPresentationFullscreen}
               playerTime={snapshot.playerTime}
               playerDuration={snapshot.playerDuration}
