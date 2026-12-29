@@ -14,6 +14,7 @@ import {
   PLAYER_TRANSITION_CHOREOGRAPHY,
   PROJECTOR_PREROLL_MS,
 } from "../../lib/premiere/presentation";
+import { ENTER_CUE_MS } from "../../lib/video/cinemaTransitionSound";
 
 const RATE = 44100;
 const FFMPEG = process.env.FFMPEG ?? "ffmpeg";
@@ -26,6 +27,8 @@ const SOURCES = {
   reelMotor: "WWS_DGBlargefeedreels8211Cinemaprojector.ogg",
   stageMotor: "WWS_REVOLVINGTHEATRESTAGEonthestage.ogg",
   cinemaSeat: "WWS_Cinemaseat.ogg",
+  doorLatch: "Springlocked_cellar_door.ogg",
+  doorSwing: "Door_open.wav",
 } as const;
 
 type Curve = Array<[timeSec: number, value: number]>;
@@ -274,6 +277,20 @@ function main(): void {
     // The dimmer has faded the lamp; its relay drops out.
     relay(mix, 3.9, 0.6);
     write("house-close", mix, -10);
+  }
+  {
+    // Latch gives under the hand, the door runs to its stop, a seat folds down.
+    const mix = createMix(ENTER_CUE_MS / 1000);
+    lay(mix, load("doorLatch"), {
+      from: 4.19, at: 0.02, duration: 0.6, lowpass: 6000,
+      gain: [[0, 0.8], [0.15, 0.8], [0.6, 0]],
+    });
+    lay(mix, load("doorSwing"), {
+      from: 1.2, at: 0.16, duration: 1.95, lowpass: 2600,
+      gain: [[0, 0], [0.35, 0.4], [1.2, 0.5], [1.45, 0.6], [1.95, 0]],
+    });
+    thud(mix, 1, 2.05, 0.45, 1400, 0.1);
+    write("enter", mix, -7);
   }
 }
 

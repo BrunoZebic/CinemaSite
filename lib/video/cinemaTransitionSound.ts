@@ -10,7 +10,7 @@ import {
  * licences are in public/sounds/cinema/CREDITS.md.
  */
 
-export type CinemaCue = Exclude<PhaseTransitionKind, "none"> | "preroll";
+export type CinemaCue = Exclude<PhaseTransitionKind, "none"> | "preroll" | "enter";
 
 type CinemaSoundLevel = {
   muted?: boolean;
@@ -25,6 +25,9 @@ type ActiveCue = {
   source: AudioBufferSourceNode;
   gain: GainNode;
 };
+
+/** Length of the door and seat recording played when a viewer walks in. */
+export const ENTER_CUE_MS = 3000;
 
 export const CINEMA_CUES: Record<
   CinemaCue,
@@ -51,6 +54,7 @@ export const CINEMA_CUES: Record<
     url: "/sounds/cinema/house-close.mp3",
     maxDurationMs: PLAYER_TRANSITION_CHOREOGRAPHY["to-closed"].durationMs,
   },
+  enter: { url: "/sounds/cinema/enter.mp3", maxDurationMs: ENTER_CUE_MS },
 };
 
 const CUE_NAMES = Object.keys(CINEMA_CUES) as CinemaCue[];
@@ -60,6 +64,8 @@ const FADE_OUT_SEC = 0.35;
 const LEVEL_RAMP_SEC = 0.05;
 /** Starting later than this skips into the recording to stay on the picture. */
 const LATE_START_TOLERANCE_MS = 60;
+/** The tap also unlocks audio, so give the latch time to be heard in full. */
+const ENTER_LATE_START_TOLERANCE_MS = 400;
 
 let sharedAudioContext: AudioContext | null = null;
 let currentLevel = 0;
@@ -199,7 +205,9 @@ async function startCue(
   }
 
   const lateMs = performance.now() - requestedAtMs;
-  const offsetSec = lateMs > LATE_START_TOLERANCE_MS ? lateMs / 1000 : 0;
+  const toleranceMs =
+    cue === "enter" ? ENTER_LATE_START_TOLERANCE_MS : LATE_START_TOLERANCE_MS;
+  const offsetSec = lateMs > toleranceMs ? lateMs / 1000 : 0;
   const durationSec = Math.min(
     buffer.duration,
     CINEMA_CUES[cue].maxDurationMs / 1000,
@@ -232,21 +240,21 @@ async function startCue(
 }
 
 /**
- * Starts the recording that belongs to a transition, or the projector
- * pre-roll. Returns whether a sound was requested; it stays silent if audio is
+ * Starts the recording that belongs to a transition, the projector pre-roll,
+ * or walking in. Returns whether a sound was requested; it stays silent if audio is
  * still locked or the file cannot be loaded.
  */
 export function playCinemaTransitionSound(
-  kind: PhaseTransitionKind | "preroll",
+  kind: PhaseTransitionKind | "preroll" | "enter",
   options: CinemaSoundOptions = {},
 ): boolean {
   if (kind === "none") {
     return false;
   }
 
-  // The projector keeps running while the curtain opens; every other
-  // transition takes over from whatever is still sounding.
-  if (kind !== "to-live") {
+  // The projector keeps running while the curtain opens and while people walk
+  // in; every other transition takes over from whatever is still sounding.
+  if (kind !== "to-live" && kind !== "enter") {
     stopCinemaTransitionSound();
   }
 

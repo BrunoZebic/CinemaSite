@@ -205,3 +205,30 @@ test("a recording that fails to load leaves the transition silent", async () => 
   await settle();
   assert.equal(started.length, 0);
 });
+
+test("walking in is heard over a running projector and does not stop it", async () => {
+  const { ctx, started, gains } = createFakeAudioContext();
+  playCinemaTransitionSound("preroll", { audioContext: ctx });
+  await settle();
+  assert.equal(playCinemaTransitionSound("enter", { audioContext: ctx }), true);
+  await settle();
+  assert.deepEqual(
+    started.map((entry) => entry.bytes),
+    [sizeOf("preroll"), sizeOf("enter")],
+  );
+  assert.ok(gains[0].value > 0);
+});
+
+test("the door latch is not skipped while the same tap unlocks audio", async () => {
+  let unlock = () => {};
+  const { ctx, started } = createFakeAudioContext({
+    state: "suspended",
+    resume: () => new Promise<void>((resolve) => (unlock = resolve)),
+  });
+  playCinemaTransitionSound("enter", { audioContext: ctx });
+  await settle();
+  clockSkewMs += 250;
+  unlock();
+  await settle();
+  assert.equal(started[0].offset, 0);
+});

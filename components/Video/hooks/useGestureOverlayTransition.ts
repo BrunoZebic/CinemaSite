@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { GestureOverlayPhase } from "@/lib/video/hlsCoordinatorTypes";
 
-const GESTURE_OVERLAY_ACCEPT_MS = 80;
-const GESTURE_OVERLAY_EXIT_MS = 240;
+// The doors give under the hand, then swing open while the viewer steps in.
+// The .doorway transitions in globals.css run over the sum of both.
+const GESTURE_OVERLAY_ACCEPT_MS = 120;
+const GESTURE_OVERLAY_EXIT_MS = 1580;
 
 export function useGestureOverlayTransition(params: {
   showSilenceBlackout: boolean;
@@ -12,58 +14,51 @@ export function useGestureOverlayTransition(params: {
   isGestureRequired: boolean;
 }) {
   const { showSilenceBlackout, showPlaybackSurface, isGestureRequired } = params;
-  const gestureOverlayAcceptTimerRef = useRef<number | null>(null);
-  const gestureOverlayExitTimerRef = useRef<number | null>(null);
   const [dismissalPhase, setDismissalPhase] =
     useState<GestureOverlayPhase>("idle");
-
-  const clearGestureOverlayTimers = useCallback(() => {
-    if (gestureOverlayAcceptTimerRef.current) {
-      window.clearTimeout(gestureOverlayAcceptTimerRef.current);
-      gestureOverlayAcceptTimerRef.current = null;
-    }
-    if (gestureOverlayExitTimerRef.current) {
-      window.clearTimeout(gestureOverlayExitTimerRef.current);
-      gestureOverlayExitTimerRef.current = null;
-    }
-  }, []);
+  const [hasEntered, setHasEntered] = useState(false);
 
   const hideGestureOverlayImmediately = useCallback(() => {
-    clearGestureOverlayTimers();
     setDismissalPhase("idle");
-  }, [clearGestureOverlayTimers]);
+  }, []);
 
+  // Called on the tap and again once playback was accepted. Whichever finds the
+  // gesture no longer required opens the doors; the other changes nothing.
   const beginGestureOverlayDismissal = useCallback(() => {
-    clearGestureOverlayTimers();
-    setDismissalPhase("accepting");
-    gestureOverlayAcceptTimerRef.current = window.setTimeout(() => {
-      setDismissalPhase("exiting");
-      gestureOverlayExitTimerRef.current = window.setTimeout(() => {
-        setDismissalPhase("idle");
-        gestureOverlayExitTimerRef.current = null;
-      }, GESTURE_OVERLAY_EXIT_MS);
-      gestureOverlayAcceptTimerRef.current = null;
-    }, GESTURE_OVERLAY_ACCEPT_MS);
-  }, [clearGestureOverlayTimers]);
+    setDismissalPhase((current) => (current === "idle" ? "accepting" : current));
+  }, []);
 
   const shouldCancelDismissal =
     showSilenceBlackout || !showPlaybackSurface || isGestureRequired;
 
+  // A tap that was not accepted is reset before it is ever committed, so the
+  // timers below only run for doors that really open.
   if (shouldCancelDismissal && dismissalPhase !== "idle") {
     setDismissalPhase("idle");
+    if (dismissalPhase === "exiting") {
+      setHasEntered(true);
+    }
   }
 
   useEffect(() => {
-    if (shouldCancelDismissal) {
-      clearGestureOverlayTimers();
+    if (dismissalPhase === "idle") {
+      return;
     }
-  }, [clearGestureOverlayTimers, shouldCancelDismissal]);
-
-  useEffect(() => {
-    return () => {
-      clearGestureOverlayTimers();
-    };
-  }, [clearGestureOverlayTimers]);
+    const timer = window.setTimeout(
+      () => {
+        if (dismissalPhase === "accepting") {
+          setDismissalPhase("exiting");
+          return;
+        }
+        setDismissalPhase("idle");
+        setHasEntered(true);
+      },
+      dismissalPhase === "accepting"
+        ? GESTURE_OVERLAY_ACCEPT_MS
+        : GESTURE_OVERLAY_EXIT_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [dismissalPhase]);
 
   const isDismissing =
     !shouldCancelDismissal &&
@@ -79,6 +74,7 @@ export function useGestureOverlayTransition(params: {
   return {
     isGestureOverlayMounted,
     gestureOverlayPhase,
+    hasEntered,
     beginGestureOverlayDismissal,
     hideGestureOverlayImmediately,
   };

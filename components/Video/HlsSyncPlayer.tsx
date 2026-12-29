@@ -227,12 +227,19 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
     const {
       isGestureOverlayMounted,
       gestureOverlayPhase,
+      hasEntered,
       beginGestureOverlayDismissal,
     } = useGestureOverlayTransition({
       showSilenceBlackout,
       showPlaybackSurface,
       isGestureRequired,
     });
+
+    useEffect(() => {
+      if (gestureOverlayPhase === "accepting") {
+        playCinemaTransitionSound("enter", transitionSoundPrefsRef.current);
+      }
+    }, [gestureOverlayPhase]);
 
     const showGestureOverlay =
       showPlaybackSurface &&
@@ -296,6 +303,8 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
     const handleOverlayPlaybackTap = useCallback(() => {
       unlockCinemaTransitionAudio();
       coordinator.handleOverlayPlaybackTap(beginGestureOverlayDismissal);
+      // The tap has already primed the room; do not wait for the video to load.
+      beginGestureOverlayDismissal();
     }, [beginGestureOverlayDismissal, coordinator]);
 
     const handleManualRecoveryRetry = useCallback(() => {
@@ -392,6 +401,8 @@ const HlsSyncPlayer = forwardRef<VideoSyncPlayerHandle, HlsSyncPlayerProps>(
               showSilenceBlackout={showSilenceBlackout}
               showGestureOverlay={showGestureOverlay}
               gestureOverlayPhase={gestureOverlayPhase}
+              hasEntered={hasEntered}
+              premiereStartUnixMs={screening.premiereStartUnixMs}
               showWaitingLobbyOverlay={showWaitingLobbyOverlay}
               showRecoveryOverlay={showRecoveryOverlay}
               onOverlayPlaybackTap={handleOverlayPlaybackTap}

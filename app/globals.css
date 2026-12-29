@@ -1618,154 +1618,257 @@ a {
 
 /* Brass Aperture Iris CTA */
 
+/*
+ * The doors. One tap lets the browser play video and sound; to the viewer it is
+ * walking into the room. Timings match useGestureOverlayTransition (1.7 s).
+ */
+
 .video-gesture-overlay {
   position: absolute;
   inset: 0;
   z-index: 12;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(
-    circle at 50% 50%,
-    rgba(24, 10, 16, 0.46) 0%,
-    rgba(8, 4, 6, 0.82) 100%
-  );
-  opacity: 1;
-  transition:
-    opacity 320ms ease,
-    background 320ms ease;
+  overflow: hidden;
 }
 
-.video-gesture-overlay.is-accepting {
-  background: radial-gradient(
-    circle at 50% 50%,
-    rgba(24, 10, 16, 0.3) 0%,
-    rgba(8, 4, 6, 0.64) 100%
-  );
+.video-gesture-overlay.is-accepting,
+.video-gesture-overlay.is-exiting {
+  pointer-events: none;
 }
 
 .video-gesture-overlay.is-exiting {
   opacity: 0;
-  pointer-events: none;
+  transition: opacity 520ms ease 1060ms;
 }
 
-.video-gesture-cta,
-.video-gesture-cta.iris-seal {
-  position: relative;
-  width: 86px;
-  height: 86px;
-  border-radius: 999px;
-  border: 1px solid rgba(226, 195, 141, 0.56);
-  background: radial-gradient(
-    circle at 38% 32%,
-    rgba(226, 195, 141, 0.16) 0%,
-    rgba(19, 9, 13, 0.9) 62%,
-    rgba(8, 4, 6, 0.98) 100%
-  );
-  color: var(--champagne);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
+.doorway {
+  --door-inset: 21%;
+  --door-top: 21%;
+  position: absolute;
+  inset: 0;
+  width: 100%;
   padding: 0;
-  box-shadow:
-    0 0 38px rgba(226, 195, 141, 0.14),
-    inset 0 0 18px rgba(226, 195, 141, 0.08);
-  transition:
-    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 240ms ease,
-    box-shadow 240ms ease,
-    opacity 280ms ease;
+  border: none;
+  background: transparent;
+  color: var(--ivory);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.iris-outer-ring {
-  position: absolute;
-  inset: -11px;
-  border-radius: 999px;
-  border: 1px solid rgba(226, 195, 141, 0.24);
-  pointer-events: none;
-  transition:
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 240ms ease,
-    opacity 300ms ease;
-}
-
-.iris-dashed-ring {
-  position: absolute;
-  inset: 7px;
-  border-radius: 999px;
-  border: 1px dashed rgba(226, 195, 141, 0.36);
-  pointer-events: none;
-  animation: iris-slow-turn 30s linear infinite;
-  transition:
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 300ms ease;
-}
-
-.iris-aperture-blades {
-  position: absolute;
-  inset: 15px;
-  border-radius: 999px;
-  border: 1px solid rgba(226, 195, 141, 0.16);
-  pointer-events: none;
-  transition:
-    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 280ms ease;
-}
-
-.video-gesture-icon {
-  width: 22px;
-  height: 22px;
-  transform: translateX(1px);
-  transition: transform 240ms ease;
-}
-
-.video-gesture-cta:hover,
-.video-gesture-cta:focus-visible {
-  border-color: var(--champagne);
-  box-shadow:
-    0 0 48px rgba(226, 195, 141, 0.22),
-    inset 0 0 22px rgba(226, 195, 141, 0.12);
+.doorway:focus-visible {
   outline: none;
 }
 
-.video-gesture-cta:hover .iris-outer-ring,
-.video-gesture-cta:focus-visible .iris-outer-ring {
-  transform: scale(1.08);
-  border-color: rgba(226, 195, 141, 0.45);
+.doorway-scene {
+  position: absolute;
+  inset: 0;
+  perspective: 700px;
+  perspective-origin: 50% 55%;
+  transform-origin: 50% 62%;
+  will-change: transform;
 }
 
-.video-gesture-cta:hover .video-gesture-icon,
-.video-gesture-cta:focus-visible .video-gesture-icon {
-  transform: translateX(2px) scale(1.05);
+.doorway-light,
+.doorway-leaf,
+.doorway-frame {
+  position: absolute;
+  top: var(--door-top);
+  bottom: 0;
 }
 
-.video-gesture-overlay.is-accepting .video-gesture-cta {
-  transform: scale(1.1);
-  border-color: var(--champagne);
+/* What shines through the gap: the lit room behind the doors. */
+.doorway-light {
+  left: var(--door-inset);
+  right: var(--door-inset);
+  background:
+    radial-gradient(ellipse 60% 90% at 50% 60%, #f3cf8f 0%, #a8663a 46%, #38150f 100%);
+  animation: doorway-breathe 3.6s ease-in-out infinite alternate;
 }
 
-.video-gesture-overlay.is-accepting .iris-dashed-ring {
-  animation-play-state: paused;
-  transform: rotate(65deg) scale(1.16);
+.doorway-leaf {
+  width: calc(50% - var(--door-inset));
+  /* Padded oxblood leather, buttoned. */
+  background:
+    radial-gradient(circle at 50% 50%, rgba(226, 195, 141, 0.5) 0 1px, transparent 1.6px) 0 0 / 25% 20%,
+    radial-gradient(ellipse at 50% 50%, transparent 30%, rgba(0, 0, 0, 0.38) 100%) 0 0 / 25% 20%,
+    linear-gradient(180deg, #5b1c2c 0%, #431321 55%, #260a13 100%);
+  box-shadow: inset 0 0 0 1px rgba(226, 195, 141, 0.3), inset 0 0 22px rgba(0, 0, 0, 0.55);
+  transition: transform 700ms cubic-bezier(0.3, 0, 0.2, 1);
+  will-change: transform;
 }
 
-.video-gesture-overlay.is-accepting .iris-aperture-blades {
-  transform: scale(1.25);
-  opacity: 0.4;
+.doorway-leaf.is-left {
+  --door-swing: 1;
+  left: var(--door-inset);
+  transform-origin: 0 50%;
+  transform: rotateY(9deg);
 }
 
-.video-gesture-overlay.is-exiting .video-gesture-cta {
-  transform: scale(1.36);
+.doorway-leaf.is-right {
+  --door-swing: -1;
+  right: var(--door-inset);
+  transform-origin: 100% 50%;
+  transform: rotateY(-9deg);
+}
+
+/* Porthole */
+.doorway-leaf::before {
+  content: "";
+  position: absolute;
+  top: 9%;
+  left: 50%;
+  width: 34%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  border: 2px solid #a5854f;
+  background: radial-gradient(circle at 50% 60%, #f0c987 0%, #9d5f35 62%, #4a2115 100%);
+  box-shadow: 0 0 16px rgba(240, 201, 135, 0.35), 0 0 0 2px rgba(0, 0, 0, 0.4);
+}
+
+/* The film's own light flickers behind the glass once it runs. */
+.doorway[data-film-running="true"] .doorway-leaf::before {
+  background: radial-gradient(circle at 50% 60%, #dfe9f2 0%, #6f8aa3 58%, #1f2c3a 100%);
+  box-shadow: 0 0 18px rgba(178, 205, 230, 0.4), 0 0 0 2px rgba(0, 0, 0, 0.4);
+  animation: doorway-film-flicker 2.7s linear infinite;
+}
+
+/* Brass push plate */
+.doorway-leaf::after {
+  content: "";
+  position: absolute;
+  top: 48%;
+  height: 34%;
+  width: 7%;
+  border-radius: 1px;
+  background: linear-gradient(90deg, #7d6235, #d9b978 45%, #7d6235);
+}
+
+.doorway-leaf.is-left::after {
+  right: 6%;
+}
+
+.doorway-leaf.is-right::after {
+  left: 6%;
+}
+
+/* Brass jamb; its spread shadow is the wall around the opening. */
+.doorway-frame {
+  left: var(--door-inset);
+  right: var(--door-inset);
+  border: 2px solid #8a6d3f;
+  border-bottom: none;
+  box-shadow: 0 0 0 200vmax #13080c, inset 0 0 18px rgba(0, 0, 0, 0.55);
+}
+
+.doorway-sign {
+  position: absolute;
+  top: calc(var(--door-top) / 2);
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0.2rem 0.7rem;
+  border: 1px solid rgba(226, 195, 141, 0.5);
+  background: #240c12;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #ffdf9f;
+  text-shadow: 0 0 10px rgba(255, 205, 120, 0.8);
+}
+
+.doorway-words {
+  position: absolute;
+  left: 50%;
+  top: 65%;
+  transform: translate(-50%, -50%);
+  width: min(92%, 26rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  transition: opacity 260ms ease;
+}
+
+.doorway-plate {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0.55rem 1.25rem;
+  border: 1px solid #fbe6b8;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #f3d79d 0%, #d3ab66 52%, #b98d49 100%);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  font-family: var(--font-heading), Georgia, serif;
+  font-size: clamp(1.02rem, 1.7vw, 1.3rem);
+  line-height: 1.15;
+  color: #2a0c13;
+  transition:
+    transform 160ms ease,
+    filter 160ms ease;
+}
+
+/* Slow glow: the plate is the thing to touch. */
+.doorway-plate::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 26px 4px rgba(250, 215, 145, 0.6);
+  animation: doorway-breathe 1.8s ease-in-out infinite alternate;
+}
+
+.doorway-hint {
+  padding: 0.12rem 0.6rem;
+  border-radius: 2px;
+  background: rgba(14, 5, 8, 0.78);
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: rgba(244, 236, 227, 0.92);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.doorway:focus-visible .doorway-plate {
+  outline: 2px solid var(--ivory);
+  outline-offset: 4px;
+}
+
+.doorway:active .doorway-plate {
+  transform: scale(0.97);
+  filter: brightness(0.92);
+}
+
+@media (hover: hover) {
+  .doorway:hover .doorway-plate {
+    filter: brightness(1.07);
+  }
+
+  .doorway:hover .doorway-leaf {
+    transform: rotateY(calc(var(--door-swing) * 15deg));
+  }
+}
+
+/* Heavy doors: slow to give, then they carry on by their own weight. */
+.video-gesture-overlay:is(.is-accepting, .is-exiting) .doorway-leaf {
+  transform: rotateY(calc(var(--door-swing) * 84deg));
+  transition: transform 1500ms cubic-bezier(0.5, 0.02, 0.24, 1);
+}
+
+.video-gesture-overlay:is(.is-accepting, .is-exiting) .doorway-scene {
+  transform: scale(2.5);
+  transition: transform 1450ms cubic-bezier(0.55, 0, 0.45, 1) 250ms;
+}
+
+.video-gesture-overlay:is(.is-accepting, .is-exiting) .doorway-light {
   opacity: 0;
+  animation: none;
+  transition: opacity 900ms ease 200ms;
 }
 
-.video-gesture-overlay.is-exiting .iris-outer-ring {
-  transform: scale(1.65);
-  opacity: 0;
-}
-
-.video-gesture-overlay.is-exiting .iris-dashed-ring {
-  animation-play-state: paused;
-  transform: rotate(120deg) scale(1.5);
+.video-gesture-overlay:is(.is-accepting, .is-exiting) .doorway-words {
   opacity: 0;
 }
 
@@ -2986,12 +3089,37 @@ a {
   }
 }
 
-@keyframes iris-slow-turn {
+@keyframes doorway-breathe {
   from {
-    transform: rotate(0deg);
+    opacity: 0.55;
   }
   to {
-    transform: rotate(360deg);
+    opacity: 1;
+  }
+}
+
+@keyframes doorway-film-flicker {
+  0%,
+  100% {
+    opacity: 0.86;
+  }
+  11% {
+    opacity: 1;
+  }
+  19% {
+    opacity: 0.74;
+  }
+  37% {
+    opacity: 0.95;
+  }
+  52% {
+    opacity: 0.7;
+  }
+  68% {
+    opacity: 1;
+  }
+  83% {
+    opacity: 0.8;
   }
 }
 
@@ -3239,7 +3367,9 @@ a {
   .slide-in,
   .state-live::before,
   .margin-glint,
-  .iris-dashed-ring,
+  .doorway-light,
+  .doorway-plate::after,
+  .doorway[data-film-running="true"] .doorway-leaf::before,
   .optical-gate-beam,
   .optical-cue-dot {
     animation: none;
@@ -3262,10 +3392,12 @@ a {
   .optical-drape::before,
   .optical-drape::after,
   .video-gesture-overlay,
-  .video-gesture-cta,
-  .iris-outer-ring,
-  .iris-dashed-ring,
-  .iris-aperture-blades,
+  .video-gesture-overlay.is-exiting,
+  .doorway-leaf,
+  .doorway-plate,
+  .video-gesture-overlay:is(.is-accepting, .is-exiting) .doorway-leaf,
+  .video-gesture-overlay:is(.is-accepting, .is-exiting) .doorway-scene,
+  .video-gesture-overlay:is(.is-accepting, .is-exiting) .doorway-light,
   .video-transition-overlay,
   .chat-drawer,
   .video-controls,

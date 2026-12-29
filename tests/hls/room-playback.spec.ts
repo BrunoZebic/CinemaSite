@@ -58,9 +58,9 @@ type FooterDisplayState =
 const FOOTER_TEXT_BY_STATE: Record<FooterDisplayState, string> = {
   SILENCE: "Hush — letting the film linger.",
   DEGRADED: "The reel slipped — tap to re-thread.",
-  PRIMING_REQUIRED: "Touch the brass seal to open the lens.",
-  AUTOPLAY_BLOCKED: "Touch the screen to roll the reel.",
-  WAITING_PRIMED: "Lens warm. Awaiting curtain rise.",
+  PRIMING_REQUIRED: "The doors are open. Step inside.",
+  AUTOPLAY_BLOCKED: "The film is running. Touch the doors to step inside.",
+  WAITING_PRIMED: "You are inside. The film starts on its own.",
   STARTING: "Warming the lamp...",
   SYNCING: "Matching the projector...",
   BUFFERING: "Catching the next reel...",

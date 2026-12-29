@@ -33,7 +33,7 @@ Transform the screening room from a conventional dark web video-player + boxed c
 - **35mm Corner Registration Marks (`.aperture-reg`):** Hairline `┌ ┐ └ ┘` marks at the four corners of the frame that fade nearly invisible during `LIVE` and disappear in `SILENCE`.
 - **Ambient Screen Light Spill:** Soft warm projection glow behind `.video-presentation-shell` during `LIVE`, collapsing to zero shadow in `SILENCE`.
 - **Light-Slit Optical Bench (`.video-controls`):** No rounded web player box — a soft dark floor gradient rises on pointer activity with hairline typographic controls (`SOUND`/`MUTED` | **16-tick etched brass lens-ring volume fader** `.optical-fader` with accessible hidden/overlay range input | `CAPTIONS` | `FULL`).
-- **Brass Aperture Iris CTA (`[data-testid="gesture-play-cta"]`):** Concentric engraved brass iris medallion that rotates/expands smoothly during `.is-accepting` / `.is-exiting` dismissal.
+- *(Superseded by the cinema doors in `PLAN_KINO_TRANSITIONS_REAL_WEIGHT.md`, addendum.)* **Brass Aperture Iris CTA (`[data-testid="gesture-play-cta"]`):** Concentric engraved brass iris medallion that rotates/expands smoothly during `.is-accepting` / `.is-exiting` dismissal.
 - **Gallery Print Recess (`DISCUSSION` / `CLOSED`):** Poster sits inside a museum mat border with an engraved champagne rule and exhibition placard (`Plate I · <Title>`).
 - **Choreographed `SILENCE` Extinguish (`PLAYER_PHASE_TRANSITION_DURATION_MS = 1400`, `ROOM_PHASE_TRANSITION_DURATION_MS = 750`):** Sequenced curtain dim across margin, frame, and house sconces to pure `#000000` with understated serif `Silence`.
 

@@ -41,3 +41,25 @@ Schema, API, auth, token, dependency, or phase-machine changes. Curtain for the 
 ## Validation
 
 `pnpm lint`, `pnpm build`, `pnpm test:hls:unit`. The bunny/room/phase E2E gates need secrets and a live database; they run only if the preview workflow runs them on GitHub. New unit tests: transition durations and picture-out budget, sound scheduling, late start, muting, supersession, asset presence.
+
+---
+
+## Addendum 2026-12-30: entering the room instead of pressing play
+
+**Goal (owner's words):** "make the play button less like a standard play button and more like something entering the room ... as though you click to enter the projection room, while still being clear you need to click it". The owner also confirmed the curtain timings above; they stay locked.
+
+1. **Same control, new meaning.** `gesture-play-cta` keeps its test id, its handler (`coordinator.handleOverlayPlaybackTap` plus audio unlock), and the conditions under which it is shown. Only its look, copy and dismissal length change. The brass iris and play triangle are removed.
+2. **Doors.** The button fills the frame: padded double doors standing ajar with light behind them, and a lit brass plate that says what a tap does. On tap the doors swing inward and the viewer moves through them (120 ms accept + 1580 ms exit; it was 80 + 240 ms). Playback work starts on the tap, as before, not after the animation.
+3. **Copy per state** (`doorwayCopy` in `lib/video/hlsPresentationState.ts`). The visible label is the accessible name.
+
+| State | Sign | Label |
+|---|---|---|
+| WAITING | Doors Open | Enter the projection room |
+| LIVE, first entry (late join, autoplay blocked) | Film Running | Slip into the projection room |
+| LIVE, had entered, browser stopped playback | Film Running | Return to your seat |
+
+4. **After the tap in WAITING** the lobby says you are inside, counts down to the film, and says it starts on its own. The status line under the frame matches.
+5. **Sound.** One more recorded cue, `enter` (latch, door, cinema seat), started by the tap. It never cuts off a running projector. It follows mute and volume like the others.
+6. **Reduced motion:** the doors disappear at once.
+
+SILENCE precedence, priming, sync and film start are unchanged.
