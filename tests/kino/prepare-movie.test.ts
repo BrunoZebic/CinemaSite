@@ -145,6 +145,8 @@ test("a stopped run continues, and ends with the film selected", async () => {
   assert.match(master, /LANGUAGE="hr"/);
   assert.match(master, /RESOLUTION=800x608/);
   assert.equal(await hashFilm(), filmHash);
+  assert.match(output, /covers picture, sound and subtitles the way Safari/);
+  assert.doesNotMatch(output, /NOTE: Safari/);
 });
 
 test("running it again converts and uploads nothing", async () => {
@@ -154,6 +156,14 @@ test("running it again converts and uploads nothing", async () => {
   assert.match(output, /already finished earlier/);
   assert.match(output, /Bunny already has everything/);
   assert.equal(standIns.state.puts.length, puts);
+});
+
+test("a site that still signs links the old way is noticed", async () => {
+  standIns.state.siteUsesOldLinks = true;
+  const { code, output } = await prepare(["--confirm"]);
+  standIns.state.siteUsesOldLinks = false;
+  assert.equal(code, 0, output);
+  assert.match(output, /NOTE: Safari, including on iPhone and iPad, can't play it/);
 });
 
 test("a running screening is only replaced when asked to", async () => {

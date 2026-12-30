@@ -67,7 +67,7 @@ Do not abandon a branch without reporting. Do not open a blocking issue on behal
 
 ### 2.1 Keep secrets safe
 Never print or commit:
-- Bunny tokens / signed URL query params
+- Bunny tokens / signed URLs (the signature is in the path)
 - Supabase service role keys
 - any auth cookies or cookie secrets
 
@@ -138,7 +138,7 @@ The smoke harness has locked behavior (port/origin, pass gates, ABR determinism,
 
 ### 4.2 Diagnostics must be token-safe
 All harness logs and artifacts must:
-- redact auth query keys
+- redact auth keys, in the query and in the path
 - avoid printing raw signed URLs
 - avoid dumping headers/cookies that contain secrets
 
@@ -262,7 +262,7 @@ When escalating a feature’s testing level, this document **must be updated acc
 | Subsystem | Key Files | Current Level |
 |-----------|-----------|---------------|
 | HLS playback + coordinator + subtitle toggle | `components/Video/HlsSyncPlayer.tsx`, `lib/video/hlsPlaybackCoordinator.ts`, `lib/video/hlsAdapter.ts` | Level 5 |
-| Token lifecycle | `lib/video/bunnyToken.ts`, token refresh in HlsSyncPlayer | Level 5 |
+| Token lifecycle | `lib/video/bunnyToken.ts`, token refresh in HlsSyncPlayer (run `pnpm test:safari` when touched) | Level 5 |
 | Gesture priming + proof | `components/Video/HlsSyncPlayer.tsx` (gesture sections), `tests/hls/room-gesture-proof.ts` | Level 4 |
 | Room access + invite flow | `app/api/rooms/[room]/access/`, invite cookie logic | Level 3 |
 | Phase transition UI + SILENCE precedence | `lib/premiere/phase.ts`, `lib/premiere/curtain.ts`, `components/PremiereShell.tsx`, `components/Video/HlsSyncPlayer.tsx`, `components/Video/hooks/useCurtainHold.ts`, `components/Chat/ChatPanel.tsx` | Level 4 |

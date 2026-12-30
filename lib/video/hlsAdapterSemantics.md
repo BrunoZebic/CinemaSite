@@ -22,6 +22,7 @@ This document locks the internal contract for `HlsPlaybackAdapter`.
 - Destroying the adapter resets the readiness stage to `INIT`; late events after destroy must not mutate state.
 
 ## Auth Context
+- The site signs in the path of the link, so relative addresses inherit the signature and `authEntries` is empty. The rest applies to links signed in the query.
 - `buildManifestAuthContext()` requires an absolute manifest URL.
 - Invalid or non-absolute manifest URLs must throw, matching current `new URL(manifestUrl)` behavior.
 - `appendAuthParams()` preserves existing query params and only appends missing auth params for same-origin URLs.

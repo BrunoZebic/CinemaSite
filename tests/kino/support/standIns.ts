@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import path from "node:path";
+import { CONTENT_TYPES } from "../../../scripts/kino/bunnyStorage";
+import { decideLikeBunny, type TokenForm } from "./bunnyTokenRules";
 
 /**
  * Stand-ins for Bunny Storage, the Bunny CDN, the database API and the site, all
@@ -14,12 +17,28 @@ const ZONE = "cinema";
 
 type Row = Record<string, unknown>;
 
+/** The same signature in the query, where the parts of a film don't inherit it. */
+export function toOldLinkForm(link: string): string {
+  const [, origin, signature, filePath] = link.match(
+    /^(https?:\/\/[^/]+)\/bcdn_token=([^/]+)(\/.*)$/,
+  )!;
+  return `${origin}${filePath}?token=${signature}`;
+}
+
 export async function startStandIns() {
   const state = {
     files: new Map<string, Buffer>(),
     puts: [] as string[],
     failNextPuts: 0,
     cdnIsPublic: false,
+    cdnRequests: [] as Array<{
+      filePath: string;
+      form: TokenForm;
+      token: string;
+      status: number;
+    }>,
+    /** The site as it was before links were signed in the path. */
+    siteUsesOldLinks: false,
     rows: [] as Row[],
     databaseWrites: 0,
   };
@@ -76,26 +95,22 @@ export async function startStandIns() {
   };
 
   const cdn = (request: http.IncomingMessage, response: http.ServerResponse) => {
-    const url = new URL(request.url!, "http://cdn");
-    const directory = url.searchParams.get("token_path") ?? "";
-    const expires = url.searchParams.get("expires") ?? "";
-    const token = createHash("sha256")
-      .update(`${TOKEN_KEY}${directory}${expires}token_path=${directory}`)
-      .digest("base64url");
-    const isSigned =
-      token === url.searchParams.get("token") &&
-      Number(expires) > Date.now() / 1000 &&
-      url.pathname.startsWith(directory);
-    if (!isSigned && !state.cdnIsPublic) {
-      return response.writeHead(403).end();
-    }
-    const file = state.files.get(url.pathname);
+    const { allowed, form, filePath, token } = decideLikeBunny(
+      request.url!,
+      TOKEN_KEY,
+    );
+    const file = state.files.get(filePath);
+    const status = !allowed && !state.cdnIsPublic ? 403 : file ? 200 : 404;
+    state.cdnRequests.push({ filePath, form, token, status });
     return response
-      .writeHead(file ? 200 : 404, {
+      .writeHead(status, {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Headers": "*",
+        "Content-Type":
+          CONTENT_TYPES[path.extname(filePath)] ?? "application/octet-stream",
+        "Content-Length": status === 200 ? file!.length : 0,
       })
-      .end(file);
+      .end(status === 200 ? file : undefined);
   };
 
   const matches = (row: Row, params: URLSearchParams) =>
@@ -165,9 +180,11 @@ export async function startStandIns() {
         return [pair.slice(0, at), pair.slice(at + 1)];
       }),
     );
-    return response
-      .writeHead(200)
-      .end(JSON.stringify(await buildRoomBootstrap(room, cookies)));
+    const bootstrap = await buildRoomBootstrap(room, cookies);
+    if (state.siteUsesOldLinks && bootstrap.finalManifestUrl) {
+      bootstrap.finalManifestUrl = toOldLinkForm(bootstrap.finalManifestUrl);
+    }
+    return response.writeHead(200).end(JSON.stringify(bootstrap));
   };
 
   const servers: http.Server[] = [];

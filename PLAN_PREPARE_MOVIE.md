@@ -39,7 +39,7 @@ No admin page, library, or schema, API, auth or token change. No new dependency:
 
 ## Seen, not changed
 
-- Safari uses Apple's own player. The site signs with query parameters, which that player does not repeat for the parts of a stream; Bunny's documentation requires path-based tokens for that. The command checks this and says so. A fix would be a token change and needs the owner.
+- Safari uses Apple's own player. The site signs with query parameters, which that player does not repeat for the parts of a stream; Bunny's documentation requires path-based tokens for that. The command checks this and says so. A fix would be a token change and needs the owner. (Done since: PLAN_SAFARI_PLAYBACK.md.)
 
 ## Validation
 
