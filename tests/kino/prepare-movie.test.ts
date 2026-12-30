@@ -194,3 +194,17 @@ test("a film that Bunny would give to anyone is not selected", async () => {
   assert.match(output, /without a signed link/);
   assert.equal(row.title, "Before");
 });
+
+test("a closed door for one kind of file shows before the big upload", async () => {
+  for (const extension of [".ts", ".vtt"]) {
+    standIns.state.files.clear();
+    standIns.state.puts.length = 0;
+    standIns.state.cdnWithoutCors = [extension];
+    const { code, output } = await prepare(["--confirm"]);
+    standIns.state.cdnWithoutCors = [];
+    assert.equal(code, 1);
+    assert.match(output, new RegExp(`may not load \\${extension} files`));
+    assert.ok(standIns.state.puts.length <= 3, standIns.state.puts.join());
+    assert.ok(!standIns.state.puts.some((name) => name.endsWith("master.m3u8")));
+  }
+});

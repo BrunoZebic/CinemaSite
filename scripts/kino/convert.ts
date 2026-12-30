@@ -233,9 +233,15 @@ export async function estimateConversion(
   };
 }
 
-/** The parts and the finished stream exist side by side for a moment. */
-export function neededDiskBytes(estimate: Estimate): number {
-  return estimate.bytes * 1.5 * 2 + 1e9;
+/**
+ * The parts and the finished stream exist side by side for a moment. So however
+ * little is left to encode, there must be room for the whole stream once more.
+ */
+export function neededDiskBytes(
+  estimate: Estimate,
+  encodeShare: number,
+): number {
+  return estimate.bytes * 1.5 * (encodeShare + 1) + 1e9;
 }
 
 async function countFrames(tools: FfmpegTools, file: string): Promise<number> {
@@ -257,6 +263,49 @@ async function countFrames(tools: FfmpegTools, file: string): Promise<number> {
   return Number.parseInt(output, 10) || 0;
 }
 
+/** Whether a part that was finished earlier is still whole on the disk. */
+async function isPartWhole(
+  tools: FfmpegTools,
+  files: string[],
+  frames: number,
+): Promise<boolean> {
+  const counts = await Promise.all(
+    files.map((file) => countFrames(tools, file).catch(() => -1)),
+  );
+  return counts.every((count) => count === frames);
+}
+
+/**
+ * Compares the playlists of the picture sizes with each other and the film.
+ * Rounding may differ, but not by as much as half a frame: a missing or
+ * misplaced frame is a real difference. Returns what is wrong, or null.
+ */
+export function describePlaylistProblem(
+  playlists: string[],
+  durationSec: number,
+  frameSec: number,
+): string | null {
+  const [first, ...others] = playlists.map(parseMediaPlaylistDurations);
+  for (const other of others) {
+    if (other.length !== first.length) {
+      return `one picture size has ${first.length} pieces, another ${other.length}`;
+    }
+    const index = other.findIndex(
+      (value, i) => Math.abs(value - first[i]) >= frameSec / 2,
+    );
+    if (index >= 0) {
+      return `piece ${index + 1} lasts ${first[index]} s in one picture size and ${other[index]} s in another`;
+    }
+  }
+  for (const durations of [first, ...others]) {
+    const total = durations.reduce((sum, value) => sum + value, 0);
+    if (Math.abs(total - durationSec) > 0.5) {
+      return `the pieces last ${total.toFixed(1)} s, the film ${durationSec.toFixed(1)} s`;
+    }
+  }
+  return null;
+}
+
 export type ConvertInput = {
   tools: FfmpegTools;
   film: FilmInfo;
@@ -271,7 +320,7 @@ export function isPictureDone(workDir: string): boolean {
   return existsSync(path.join(workDir, "media.json"));
 }
 
-/** Seconds of film that still have to be encoded. */
+/** Share of the film that still has to be encoded, from 0 to 1. */
 export async function remainingEncodeShare(
   workDir: string,
   film: FilmInfo,
@@ -320,11 +369,16 @@ export async function convertPicture({
       `${String(index).padStart(4, "0")}.json`,
     );
     if (existsSync(markerPath)) {
-      frameCounts.push(
-        (JSON.parse(await readFile(markerPath, "utf8")) as { frames: number })
-          .frames,
-      );
-      continue;
+      const frames = await readFile(markerPath, "utf8")
+        .then((text) => (JSON.parse(text) as { frames: number }).frames)
+        .catch(() => -1);
+      const files = renditions.map(({ name }) => partFile(index, name));
+      if (await isPartWhole(tools, files, frames)) {
+        frameCounts.push(frames);
+        continue;
+      }
+      say(`Conversion: part ${index + 1} is damaged and is converted again.`);
+      await rm(markerPath);
     }
     if (index > 0 && !encodedParts) {
       say(`Conversion: continuing at part ${index + 1} of ${timing.partCount}.`);
@@ -434,13 +488,15 @@ export async function convertPicture({
       readFile(path.join(mediaDir, name, "index.m3u8"), "utf8"),
     ),
   );
-  const durations = playlists.map(parseMediaPlaylistDurations);
-  const total = durations[0].reduce((sum, value) => sum + value, 0);
-  if (
-    playlists.some((text) => text !== playlists[0]) ||
-    Math.abs(total - durationSec) > 0.5
-  ) {
-    throw new KinoError("The stream pieces don't add up to the film.");
+  const problem = describePlaylistProblem(
+    playlists,
+    durationSec,
+    framesToSec(film, 1),
+  );
+  if (problem) {
+    throw new KinoError(
+      `The stream pieces don't add up to the film: ${problem}. The converted parts are kept in ${partsDir}.`,
+    );
   }
 
   await writeFile(`${donePath}.tmp`, JSON.stringify({ durationSec }));

@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { setTimeout as sleep } from "node:timers/promises";
 import { createSignedBunnyManifestUrl } from "@/lib/video/bunnyToken";
 import { buildAuthKeySet, stripAuthParams } from "../hls/redact";
 import { CONTENT_TYPES, type LocalFile } from "./bunnyStorage";
@@ -14,13 +15,67 @@ import { run, type FfmpegTools } from "./tools";
 
 const TIMEOUT_MS = 60_000;
 const TOKEN_LIFETIME_SEC = 3600;
+const ATTEMPTS = 6;
+/** No further attempt after this long. */
+const PATIENCE_MS = 120_000;
+
+type Answer = { status: number; ok: boolean; headers: Headers; body: Buffer };
+
+/** A new file may be missing for a moment. A refusal does not go away. */
+function isTemporary(status: number): boolean {
+  return status === 404 || status === 429 || status >= 500;
+}
+
+/**
+ * Asks again for about half a minute while there is no answer or a temporary
+ * one. Returns the last answer, or null if there was none.
+ */
+async function fetchPatiently(
+  url: string | URL,
+  init: RequestInit = {},
+  retryDelayMs: number = 1000,
+): Promise<Answer | null> {
+  const startedAt = Date.now();
+  let answer: Answer | null = null;
+  for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+    if (attempt > 0) {
+      if (Date.now() - startedAt > PATIENCE_MS) {
+        break;
+      }
+      await sleep(retryDelayMs * 2 ** (attempt - 1));
+    }
+    try {
+      const response = await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      const { status, ok, headers } = response;
+      answer = {
+        status,
+        ok,
+        headers,
+        body: Buffer.from(await response.arrayBuffer()),
+      };
+    } catch {
+      answer = null;
+    }
+    if (answer && !isTemporary(answer.status)) {
+      break;
+    }
+  }
+  return answer;
+}
 
 /** Fetches files of one film from the CDN the way the player does. */
-export function createCdnReader(keys: Keys, manifestPath: string) {
+export function createCdnReader(
+  keys: Keys,
+  manifestPath: string,
+  { retryDelayMs }: { retryDelayMs?: number } = {},
+) {
   async function get(
     remotePath: string,
     { signed = true }: { signed?: boolean } = {},
-  ): Promise<Response> {
+  ): Promise<Answer> {
     const manifestUrl = signed
       ? createSignedBunnyManifestUrl({
           cdnBaseUrl: keys.BUNNY_CDN_BASE_URL,
@@ -29,18 +84,17 @@ export function createCdnReader(keys: Keys, manifestPath: string) {
           expiresInSeconds: TOKEN_LIFETIME_SEC,
         })
       : `${keys.BUNNY_CDN_BASE_URL}${manifestPath}`;
-    const url = new URL(remotePath, manifestUrl);
-    try {
-      return await fetch(url, {
-        headers: { Origin: keys.KINO_SITE_URL },
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-    } catch {
+    const answer = await fetchPatiently(
+      new URL(remotePath, manifestUrl),
+      { headers: { Origin: keys.KINO_SITE_URL }, redirect: "manual" },
+      retryDelayMs,
+    );
+    if (!answer) {
       throw new KinoError(
         "The Bunny CDN did not answer. Check BUNNY_CDN_BASE_URL in the keys file.",
       );
     }
+    return answer;
   }
   return { get };
 }
@@ -67,8 +121,7 @@ export async function checkCdnFile(
   if (!signed.ok) {
     throw new KinoError(`The Bunny CDN answered with status ${signed.status}.`);
   }
-  const bytes = Buffer.from(await signed.arrayBuffer());
-  const checksum = createHash("sha256").update(bytes).digest("hex");
+  const checksum = createHash("sha256").update(signed.body).digest("hex");
   if (checksum.toUpperCase() !== file.checksum) {
     throw new KinoError(
       `The Bunny CDN delivers ${file.remotePath} differently from what was uploaded.`,
@@ -83,12 +136,35 @@ export async function checkCdnFile(
   }
 
   const unsigned = await cdn.get(file.remotePath, { signed: false });
-  await unsigned.body?.cancel();
+  if (unsigned.status === 429 || unsigned.status >= 500) {
+    throw new KinoError(
+      `The Bunny CDN answered with status ${unsigned.status} when asked without a signed link, so it is unclear whether the film is protected. Run the same command again.`,
+    );
+  }
   if (unsigned.status !== 401 && unsigned.status !== 403) {
     throw new KinoError(
       "The film can be downloaded without a signed link. Switch on Token Authentication in the Bunny pull zone.",
     );
   }
+}
+
+/**
+ * The smallest file of every kind, to try before the big upload: the CDN has
+ * separate rules per kind. Never the master, which must arrive last.
+ */
+export function pickProbes(files: LocalFile[]): LocalFile[] {
+  const smallest = new Map<string, LocalFile>();
+  for (const file of files) {
+    const kind = path.extname(file.remotePath);
+    const best = smallest.get(kind);
+    if (
+      file.remotePath !== "master.m3u8" &&
+      (!best || file.length < best.length)
+    ) {
+      smallest.set(kind, file);
+    }
+  }
+  return [...smallest.values()];
 }
 
 /** First, middle and last piece of every folder, and every playlist. */
@@ -152,7 +228,7 @@ async function withLocalRelay<T>(
             "Content-Type":
               CONTENT_TYPES[path.extname(url)] ?? "application/octet-stream",
           })
-          .end(Buffer.from(await upstream.arrayBuffer()));
+          .end(upstream.body);
       } else {
         response.writeHead(404).end();
       }
@@ -282,17 +358,15 @@ export function playlistAddresses(url: string, text: string): string[] {
 async function isPlayableAsWritten(
   masterUrl: string,
   masterText: string,
-  ask: (url: string) => Promise<Response>,
+  ask: (url: string) => Promise<Answer>,
 ): Promise<boolean> {
   for (const playlistUrl of playlistAddresses(masterUrl, masterText)) {
     const playlist = await ask(playlistUrl);
     if (!playlist.ok) {
-      await playlist.body?.cancel();
       return false;
     }
-    const [firstPiece] = playlistAddresses(playlistUrl, await playlist.text());
+    const [firstPiece] = playlistAddresses(playlistUrl, playlist.body.toString());
     const piece = firstPiece ? await ask(firstPiece) : null;
-    await piece?.body?.cancel();
     if (!piece?.ok) {
       return false;
     }
@@ -306,12 +380,15 @@ export async function checkSite(
   selection: Selection,
 ): Promise<string[]> {
   const roomUrl = `${keys.KINO_SITE_URL}/api/rooms/${selection.room}`;
-  const ask = (url: string, init: RequestInit = {}) =>
-    fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => {
+  const ask = async (url: string, init: RequestInit = {}) => {
+    const answer = await fetchPatiently(url, init);
+    if (!answer) {
       throw new KinoError(
         "The film is selected, but the site did not answer. Check KINO_SITE_URL in the keys file.",
       );
-    });
+    }
+    return answer;
+  };
 
   let cookie = "";
   if (selection.inviteCode) {
@@ -332,7 +409,12 @@ export async function checkSite(
   }
 
   const response = await ask(`${roomUrl}/bootstrap`, { headers: { cookie } });
-  const room = (await response.json().catch(() => null)) as SiteBootstrap | null;
+  let room: SiteBootstrap | null = null;
+  try {
+    room = JSON.parse(response.body.toString()) as SiteBootstrap | null;
+  } catch {
+    // Not an answer of this site; reported below.
+  }
   if (
     room?.screening?.title !== selection.title ||
     room.screening.premiereStartUnixMs !== selection.startUnixMs ||
@@ -364,7 +446,7 @@ export async function checkSite(
   }
   const lines = ["The site lets a guest in and hands out this film."];
   lines.push(
-    (await isPlayableAsWritten(room.finalManifestUrl, await master.text(), ask))
+    (await isPlayableAsWritten(room.finalManifestUrl, master.body.toString(), ask))
       ? "Its link also covers picture, sound and subtitles the way Safari on iPhone, iPad and Mac asks for them."
       : "NOTE: Safari, including on iPhone and iPad, can't play it: the site's link does not carry over to the parts of the film. The site probably runs an older version; deploy the current one.",
   );

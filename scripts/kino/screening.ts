@@ -91,7 +91,12 @@ export function reviewRoom(
   current: ScreeningRow | null,
   wanted: Pick<
     Selection,
-    "room" | "startUnixMs" | "inviteCode" | "manifestPath"
+    | "room"
+    | "title"
+    | "startUnixMs"
+    | "inviteCode"
+    | "hostPassphrase"
+    | "manifestPath"
   >,
   replaceRunning: boolean,
   now: number = Date.now(),
@@ -106,18 +111,31 @@ export function reviewRoom(
     return { blocker: null, notes: [`Room "${wanted.room}" is new.`] };
   }
 
-  if (
+  const isSelected =
     current.is_active &&
     current.video_manifest_path === wanted.manifestPath &&
-    current.premiere_start_unix_ms === wanted.startUnixMs
+    current.premiere_start_unix_ms === wanted.startUnixMs;
+  const changes: string[] = [];
+  if (isSelected && wanted.title !== current.title) {
+    changes.push(`The title changes from "${current.title}" to "${wanted.title}".`);
+  }
+  if (wanted.inviteCode && sha256(wanted.inviteCode) !== current.invite_code_hash) {
+    changes.push("The invite code changes to the one in your keys file.");
+  }
+  if (
+    wanted.hostPassphrase &&
+    sha256(wanted.hostPassphrase) !== current.host_passphrase_hash
   ) {
-    return {
-      blocker: null,
-      notes: ["This film is already selected for this time."],
-    };
+    changes.push("The host passphrase changes to the one in your keys file.");
   }
 
   const notes: string[] = [];
+  if (isSelected) {
+    notes.push("This film is already selected for this time.");
+    if (!changes.length) {
+      return { blocker: null, notes };
+    }
+  }
   const phase = phaseOf(current, now);
   const startsIn = current.premiere_start_unix_ms - now;
   const planned = `"${current.title}", ${formatShowtime(new Date(current.premiere_start_unix_ms))}`;
@@ -126,21 +144,25 @@ export function reviewRoom(
     const state = phase === "WAITING" ? "about to start" : "running";
     if (isBusy && !replaceRunning) {
       return {
-        blocker: `The screening in room "${wanted.room}" is ${state}: ${planned}. Wait until it is over, use another --room, or add --replace-running.`,
+        blocker:
+          `The screening in room "${wanted.room}" is ${state}: ${planned}. ` +
+          (isSelected
+            ? `It is this film already, but this run would change it. ${changes.join(" ")} Undo that, or add --replace-running.`
+            : "Wait until it is over, use another --room, or add --replace-running."),
         notes,
       };
     }
-    notes.push(
-      isBusy
-        ? `WARNING: this replaces a screening that is ${state}: ${planned}.`
-        : `This replaces the planned screening ${planned}.`,
-    );
+    if (isBusy) {
+      notes.push(
+        `WARNING: this ${isSelected ? "changes" : "replaces"} a screening that is ${state}: ${planned}.`,
+      );
+    } else if (!isSelected) {
+      notes.push(`This replaces the planned screening ${planned}.`);
+    }
   } else {
     notes.push(`The last screening in this room is over: ${planned}.`);
   }
-  if (wanted.inviteCode && sha256(wanted.inviteCode) !== current.invite_code_hash) {
-    notes.push("The invite code changes to the one in your keys file.");
-  }
+  notes.push(...changes);
   if (current.video_manifest_path !== wanted.manifestPath) {
     if (current.poster_image_url) {
       notes.push("The old film's poster is removed.");

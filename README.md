@@ -73,6 +73,7 @@ pnpm kino:prepare stalker "2027-01-02 20:30" --confirm   # does it
 - Croatian subtitles come from `<film>.hr.srt` next to the film, or from inside it.
 - Without `--confirm`, nothing is uploaded and the screening is not touched.
 - Stop it with Ctrl+C; the same command continues where it stopped. The original film is only read.
+- Within two hours of the start, replacing the film or changing its title, invite code or host passphrase needs `--replace-running`.
 - Converted films stay in `~/.local/share/kino`. Delete a folder there once its screening is over.
 - `pnpm kino:prepare --help` lists all options.
 
