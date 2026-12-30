@@ -1256,12 +1256,7 @@ test.describe("Subtitle Toggle", () => {
     await skipIfSubtitleRoomNotPlayable(page);
 
     const gestureContext = await performGestureHandshake(page, testInfo);
-    await assertPlaybackNotStuck(
-      page,
-      testInfo,
-      "subtitle_playback_not_stuck",
-      gestureContext,
-    );
+    await assertPlaybackNotStuck(page, testInfo, gestureContext);
     await waitForPlaybackProgress(
       page,
       testInfo,

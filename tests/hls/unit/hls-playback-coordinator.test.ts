@@ -49,7 +49,7 @@ class ControllableFakeAdapter implements HlsPlaybackAdapterLike {
   readinessStage: HlsReadinessStage = "INIT";
   nativeHls = false;
   manifestParsed = true;
-  engine: HlsPlaybackEngine = "hlsjs";
+  engine: HlsPlaybackEngine = "hls.js";
   nativeMetadataLoaded = false;
   buffering = false;
   readyState = 4;

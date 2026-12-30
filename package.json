@@ -9,6 +9,7 @@
     "build:clean:win:force": "powershell -ExecutionPolicy Bypass -File .\\scripts\\safe-clean-build.ps1 -ForceStopNode",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "test:hls:unit": "tsx --test tests/hls/unit/*.test.ts",
     "test:hls:smoke": "playwright test tests/hls/hls-playback.spec.ts --project=hls-smoke",
     "test:hls:url": "tsx scripts/hls/runSmoke.ts",
@@ -35,10 +36,11 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "tsx": "^4.20.6",
-    "typescript": "^5"
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   },
   "engines": {
     "node": ">=20.9.0"
