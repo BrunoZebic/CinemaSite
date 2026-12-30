@@ -180,6 +180,7 @@ Follow the current locked UI/precedence rules:
 - Normalization must not run in degraded recovery mode
 - Muted-on-gesture-start remains enabled
 - That mute lasts only until the film plays; then the viewer's own sound setting is restored (PLAN_FILM_AND_CURTAIN_SOUND.md)
+- Whenever the browser refuses to play during LIVE, the doors come back, also for a viewer who already tapped in (PLAN_BLOCKED_START_TAP.md)
 
 If you encounter “audio choppy + buffering flicker after reload then enable playback,” treat it as a lifecycle/race bug and:
 - add a room E2E regression case (invite cookie bypass + delayed enable)

@@ -1381,3 +1381,177 @@ test(
     assert.equal(coordinator.getDebugState().isDriftLoopActive, false);
   },
 );
+
+/** Refuses play() until `allowed`, like a phone in Low Power Mode. */
+function refusePlayback(target: { play(): Promise<void> }) {
+  const policy = { allowed: false, refusals: 0 };
+  const play = target.play.bind(target);
+  target.play = async () => {
+    if (!policy.allowed) {
+      policy.refusals += 1;
+      throw Object.assign(new Error("play() needs a gesture"), {
+        name: "NotAllowedError",
+      });
+    }
+    await play();
+  };
+  return policy;
+}
+
+/** The doors show for a blocked film, or for a viewer who never walked in. */
+function assertDoorsOffered(coordinator: HlsPlaybackCoordinator): void {
+  const { isPrimed, playbackStartState } = coordinator.getSnapshot();
+  assert.equal(playbackStartState === "BLOCKED_AUTOPLAY" || !isPrimed, true);
+  assert.equal(coordinator.getDebugState().playIntentActive, false);
+  assert.equal(coordinator.getDebugState().isDriftLoopActive, false);
+}
+
+for (const viewerMuted of [false, true]) {
+  test(
+    `a start refused after the viewer walked in offers a tap that starts it (${viewerMuted ? "muted" : "sound on"})`,
+    { concurrency: false },
+    async (t) => {
+      const { adapter, coordinator, video, startFilm } =
+        await enterRoomBeforeStart(t);
+      if (viewerMuted) {
+        coordinator.toggleMute();
+      }
+      const policy = refusePlayback(adapter);
+      await assert.rejects(startFilm());
+
+      assert.equal(policy.refusals, 1);
+      assert.equal(
+        coordinator.getSnapshot().playbackStartState,
+        "BLOCKED_AUTOPLAY",
+      );
+      assertDoorsOffered(coordinator);
+
+      t.mock.timers.tick(20_000);
+      await flushMicrotasks();
+      assert.equal(policy.refusals, 1);
+
+      policy.allowed = true;
+      let opened = false;
+      coordinator.handleOverlayPlaybackTap(() => {
+        opened = true;
+      });
+      await flushMicrotasks();
+
+      assert.equal(opened, true);
+      assertCorrecting(coordinator);
+      assert.equal(video.muted, viewerMuted);
+      assert.ok(Math.abs(video.currentTime - 25) < 1);
+    },
+  );
+}
+
+test(
+  "a tap the browser refuses keeps the doors, before and during the film",
+  { concurrency: false },
+  async (t) => {
+    const video = new TestVideoElement();
+    const policy = refusePlayback(video);
+    const { coordinator, startFilm } = await enterRoomBeforeStart(t, video);
+
+    assert.equal(coordinator.getSnapshot().isPrimed, false);
+    assert.equal(
+      coordinator.getSnapshot().playbackStartState,
+      "PRIMING_REQUIRED",
+    );
+    await assert.rejects(startFilm());
+    assertDoorsOffered(coordinator);
+
+    policy.allowed = true;
+    coordinator.handleOverlayPlaybackTap();
+    await flushMicrotasks();
+    assertCorrecting(coordinator);
+    assert.equal(video.muted, false);
+  },
+);
+
+test(
+  "a film that may not resume after a pause offers a tap",
+  { concurrency: false },
+  async (t) => {
+    const { adapter, coordinator, video, startFilm } =
+      await enterRoomBeforeStart(t);
+    await startFilm();
+    const policy = refusePlayback(adapter);
+
+    video.pause();
+    t.mock.timers.tick(2_000);
+    await flushMicrotasks();
+    assert.equal(
+      coordinator.getSnapshot().playbackStartState,
+      "BLOCKED_AUTOPLAY",
+    );
+    assertDoorsOffered(coordinator);
+
+    policy.allowed = true;
+    coordinator.handleOverlayPlaybackTap();
+    await flushMicrotasks();
+    assertCorrecting(coordinator);
+  },
+);
+
+test(
+  "a refused restart after recovery offers a tap",
+  { concurrency: false },
+  async (t) => {
+    const { adapter, coordinator, startFilm } = await enterRoomBeforeStart(t);
+    await startFilm();
+    const policy = refusePlayback(adapter);
+
+    await coordinator.retryFromDegraded();
+    await flushMicrotasks();
+    assert.equal(coordinator.getSnapshot().recoveryState, "IDLE");
+    assert.equal(
+      coordinator.getSnapshot().playbackStartState,
+      "BLOCKED_AUTOPLAY",
+    );
+    assertDoorsOffered(coordinator);
+
+    policy.allowed = true;
+    coordinator.handleOverlayPlaybackTap();
+    await flushMicrotasks();
+    assertCorrecting(coordinator);
+  },
+);
+
+test(
+  "a browser that refuses sound and then even a silent film offers a tap",
+  { concurrency: false },
+  async (t) => {
+    const video = new SoundRefusingVideoElement();
+    const { coordinator, startFilm } = await enterRoomBeforeStart(t, video);
+    refusePlayback(video);
+
+    await assert.rejects(startFilm());
+    assert.equal(
+      coordinator.getSnapshot().playbackStartState,
+      "BLOCKED_AUTOPLAY",
+    );
+    assertDoorsOffered(coordinator);
+  },
+);
+
+test(
+  "a blocked film started with the phone's own play button catches up",
+  { concurrency: false },
+  async (t) => {
+    const { adapter, coordinator, video, startFilm } =
+      await enterRoomBeforeStart(t);
+    const policy = refusePlayback(adapter);
+    await assert.rejects(startFilm());
+
+    t.mock.timers.tick(20_000);
+    policy.allowed = true;
+    await video.play();
+    video.dispatchEvent(new Event("play"));
+    await flushMicrotasks();
+
+    assertCorrecting(coordinator);
+    assert.equal(video.muted, false);
+    assert.ok(Math.abs(video.currentTime - 25) < 1);
+  },
+);
