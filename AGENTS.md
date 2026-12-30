@@ -267,6 +267,7 @@ When escalating a feature’s testing level, this document **must be updated acc
 | Room access + invite flow | `app/api/rooms/[room]/access/`, invite cookie logic | Level 3 |
 | Phase transition UI + SILENCE precedence | `lib/premiere/phase.ts`, `lib/premiere/curtain.ts`, `components/PremiereShell.tsx`, `components/Video/HlsSyncPlayer.tsx`, `components/Video/hooks/useCurtainHold.ts`, `components/Chat/ChatPanel.tsx` | Level 4 |
 | Chat | `lib/chat/`, `components/Chat/` | Level 2 |
+| Film preparation (`pnpm kino:prepare`) | `scripts/kino/`, `tests/kino/` (run `pnpm test:kino` when touched) | Level 2 |
 | Engine selection | `lib/video/hlsEngineSelection.ts` | Level 2 |
 
 When you touch a subsystem, check this table to know which testing level applies. When escalating a subsystem, update this table as part of the PR.

@@ -9,6 +9,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { findSubtitleTrackIndex } from "@/lib/video/subtitleTrack";
 
 // ---------------------------------------------------------------------------
 // Minimal hls.js subtitle track shape (mirrors SubtitleTrack from hls.js)
@@ -20,15 +21,16 @@ interface HlsSubtitleTrack {
 }
 
 // ---------------------------------------------------------------------------
-// Pure helper: matches the exact selection logic in hlsAdapterCore._tryResolveTrackFromList
-// (hls.js path uses lang/name; native path uses language/label)
+// The adapter's own choice of track, fed with hls.js and native shapes
 // ---------------------------------------------------------------------------
-function findHlsEnglishTrack(
+function findHlsSubtitleTrack(
   tracks: HlsSubtitleTrack[],
 ): HlsSubtitleTrack | undefined {
-  return tracks.find(
-    (t) => t.lang === "en" || t.name?.toLowerCase().includes("english"),
-  );
+  return tracks[
+    findSubtitleTrackIndex(
+      tracks.map((t) => ({ language: t.lang, name: t.name })),
+    )
+  ];
 }
 
 interface NativeTextTrack {
@@ -37,13 +39,14 @@ interface NativeTextTrack {
   mode: "showing" | "hidden" | "disabled";
 }
 
-function findNativeEnglishTrack(
+function findNativeSubtitleTrack(
   tracks: NativeTextTrack[],
 ): NativeTextTrack | undefined {
-  return tracks.find(
-    (t) =>
-      t.language === "en" || t.label?.toLowerCase().includes("english"),
-  );
+  return tracks[
+    findSubtitleTrackIndex(
+      tracks.map((t) => ({ language: t.language, name: t.label })),
+    )
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -51,8 +54,8 @@ function findNativeEnglishTrack(
 // ---------------------------------------------------------------------------
 class SubtitleStateMachine {
   private _subtitleEnabled = true;
-  private _englishTrackIndex: number | null = null;
-  private _englishTextTrack: NativeTextTrack | null = null;
+  private _subtitleTrackIndex: number | null = null;
+  private _subtitleTextTrack: NativeTextTrack | null = null;
   private _hasSubtitleTrack = false;
   private _subtitleTrackListener: (() => void) | null = null;
   private _generation = 0;
@@ -72,12 +75,12 @@ class SubtitleStateMachine {
 
   setSubtitleEnabled(enabled: boolean): void {
     this._subtitleEnabled = enabled;
-    if (this._englishTrackIndex !== null) {
+    if (this._subtitleTrackIndex !== null) {
       this._subtitleDisplay = enabled;
-      if (enabled) this._activeSubtitleTrack = this._englishTrackIndex;
+      if (enabled) this._activeSubtitleTrack = this._subtitleTrackIndex;
     }
-    if (this._englishTextTrack) {
-      this._englishTextTrack.mode = enabled ? "showing" : "hidden";
+    if (this._subtitleTextTrack) {
+      this._subtitleTextTrack.mode = enabled ? "showing" : "hidden";
     }
   }
 
@@ -87,8 +90,8 @@ class SubtitleStateMachine {
 
   // Simulates initialize() subtitle state reset (fires before destroy in adapter)
   resetSubtitleState(): void {
-    this._englishTrackIndex = null;
-    this._englishTextTrack = null;
+    this._subtitleTrackIndex = null;
+    this._subtitleTextTrack = null;
     this._hasSubtitleTrack = false;
     this._subtitleTrackListener?.();
   }
@@ -97,8 +100,8 @@ class SubtitleStateMachine {
   destroy(): void {
     this._generation += 1;
     for (const fn of this._cleanupFns.splice(0)) fn();
-    this._englishTrackIndex = null;
-    this._englishTextTrack = null;
+    this._subtitleTrackIndex = null;
+    this._subtitleTextTrack = null;
     this._hasSubtitleTrack = false;
     // _subtitleEnabled and _subtitleTrackListener survive
   }
@@ -117,9 +120,9 @@ class SubtitleStateMachine {
     generation: number,
   ): void {
     if (this.isGenerationStale(generation)) return;
-    const track = findHlsEnglishTrack(tracks);
+    const track = findHlsSubtitleTrack(tracks);
     if (!track) return;
-    this._englishTrackIndex = track.id;
+    this._subtitleTrackIndex = track.id;
     this._hasSubtitleTrack = true;
     this._activeSubtitleTrack = track.id;
     this._subtitleDisplay = this._subtitleEnabled;
@@ -146,9 +149,9 @@ class SubtitleStateMachine {
   }
 
   private _tryResolveNativeTrack(tracks: NativeTextTrack[]): boolean {
-    const track = findNativeEnglishTrack(tracks);
+    const track = findNativeSubtitleTrack(tracks);
     if (!track) return false;
-    this._englishTextTrack = track;
+    this._subtitleTextTrack = track;
     this._hasSubtitleTrack = true;
     track.mode = this._subtitleEnabled ? "showing" : "hidden";
     this._subtitleTrackListener?.();
@@ -218,7 +221,39 @@ test("setSubtitleEnabled(true) restores subtitleDisplay=true", () => {
   assert.equal(sm.activeSubtitleTrack, 0);
 });
 
-test("no English track — hasSubtitleTrack stays false, listener called once at reset but not again", () => {
+test("selects a Croatian track when there is no English one", () => {
+  for (const tracks of [
+    [{ id: 0, lang: "fr", name: "French" }, { id: 1, lang: "hr" }],
+    [{ id: 1, lang: "hrv" }],
+    [{ id: 1, lang: "und", name: "Hrvatski" }],
+  ]) {
+    const sm = new SubtitleStateMachine();
+    sm.handleHlsSubtitleTracksUpdated(tracks, sm.currentGeneration());
+    assert.equal(sm.hasSubtitleTrack(), true);
+    assert.equal(sm.activeSubtitleTrack, 1);
+  }
+});
+
+test("still prefers English when both are there", () => {
+  const sm = new SubtitleStateMachine();
+  sm.handleHlsSubtitleTracksUpdated(
+    [{ id: 0, lang: "hr", name: "Hrvatski" }, { id: 1, lang: "en" }],
+    sm.currentGeneration(),
+  );
+  assert.equal(sm.activeSubtitleTrack, 1);
+});
+
+test("native — Croatian track is shown when there is no English one", () => {
+  const sm = new SubtitleStateMachine();
+  const tracks: NativeTextTrack[] = [
+    { language: "hr", label: "Hrvatski", mode: "disabled" },
+  ];
+  sm.handleNativeLoadedMetadata(tracks, sm.currentGeneration());
+  assert.equal(sm.hasSubtitleTrack(), true);
+  assert.equal(tracks[0].mode, "showing");
+});
+
+test("no usable track — hasSubtitleTrack stays false, listener called once at reset but not again", () => {
   const sm = new SubtitleStateMachine();
   let fired = 0;
   sm.setSubtitleTrackListener(() => fired++);
@@ -227,7 +262,7 @@ test("no English track — hasSubtitleTrack stays false, listener called once at
   assert.equal(fired, 1); // called once for reset
   assert.equal(sm.hasSubtitleTrack(), false);
 
-  // Now SUBTITLE_TRACKS_UPDATED fires with no English track
+  // Now SUBTITLE_TRACKS_UPDATED fires with neither English nor Croatian
   sm.handleHlsSubtitleTracksUpdated(
     [{ id: 0, lang: "fr", name: "French" }],
     sm.currentGeneration(),

@@ -10,6 +10,7 @@ import {
   selectHlsEngine,
   type HlsPlaybackEngine,
 } from "@/lib/video/hlsEngineSelection";
+import { findSubtitleTrackIndex } from "@/lib/video/subtitleTrack";
 
 export type HlsFatalError = {
   statusCode?: number;
@@ -260,9 +261,9 @@ export class HlsPlaybackAdapter {
 
   private _subtitleEnabled = true;
 
-  private _englishTrackIndex: number | null = null;
+  private _subtitleTrackIndex: number | null = null;
 
-  private _englishTextTrack: TextTrack | null = null;
+  private _subtitleTextTrack: TextTrack | null = null;
 
   private _hasSubtitleTrack = false;
 
@@ -284,14 +285,14 @@ export class HlsPlaybackAdapter {
 
   setSubtitleEnabled(enabled: boolean): void {
     this._subtitleEnabled = enabled;
-    if (this.hls && this._englishTrackIndex !== null) {
+    if (this.hls && this._subtitleTrackIndex !== null) {
       this.hls.subtitleDisplay = enabled;
       if (enabled) {
-        this.hls.subtitleTrack = this._englishTrackIndex;
+        this.hls.subtitleTrack = this._subtitleTrackIndex;
       }
     }
-    if (this._englishTextTrack) {
-      this._englishTextTrack.mode = enabled ? "showing" : "hidden";
+    if (this._subtitleTextTrack) {
+      this._subtitleTextTrack.mode = enabled ? "showing" : "hidden";
     }
   }
 
@@ -440,20 +441,19 @@ export class HlsPlaybackAdapter {
   }
 
   private _tryResolveTrackFromList(tracks: TextTrackList): boolean {
-    for (let i = 0; i < tracks.length; i++) {
-      const track = tracks[i];
-      if (
-        track.language === "en" ||
-        track.label?.toLowerCase().includes("english")
-      ) {
-        this._englishTextTrack = track;
-        this._hasSubtitleTrack = true;
-        track.mode = this._subtitleEnabled ? "showing" : "hidden";
-        this._subtitleTrackListener?.();
-        return true;
-      }
-    }
-    return false;
+    const index = findSubtitleTrackIndex(
+      Array.from(tracks, (track) => ({
+        language: track.language,
+        name: track.label,
+      })),
+    );
+    if (index < 0) return false;
+    const track = tracks[index];
+    this._subtitleTextTrack = track;
+    this._hasSubtitleTrack = true;
+    track.mode = this._subtitleEnabled ? "showing" : "hidden";
+    this._subtitleTrackListener?.();
+    return true;
   }
 
   private _resolveNativeSubtitleTrack(
@@ -478,8 +478,8 @@ export class HlsPlaybackAdapter {
 
   async initialize(video: HTMLVideoElement, manifestUrl: string): Promise<void> {
     // Reset subtitle availability and notify component before destroying prior instance.
-    this._englishTrackIndex = null;
-    this._englishTextTrack = null;
+    this._subtitleTrackIndex = null;
+    this._subtitleTextTrack = null;
     this._hasSubtitleTrack = false;
     this._subtitleTrackListener?.();
     await this.destroy();
@@ -620,12 +620,17 @@ export class HlsPlaybackAdapter {
         (data as { subtitleTracks?: Array<{ id: number; lang?: string; name?: string }> })
           ?.subtitleTracks ?? []
       );
-      const track = subtitleTracks.find(
-        (entry) =>
-          entry.lang === "en" || entry.name?.toLowerCase().includes("english"),
-      );
+      const track =
+        subtitleTracks[
+          findSubtitleTrackIndex(
+            subtitleTracks.map((entry) => ({
+              language: entry.lang,
+              name: entry.name,
+            })),
+          )
+        ];
       if (!track) return;
-      this._englishTrackIndex = track.id;
+      this._subtitleTrackIndex = track.id;
       this._hasSubtitleTrack = true;
       hls.subtitleTrack = track.id;
       hls.subtitleDisplay = this._subtitleEnabled;
@@ -751,8 +756,8 @@ export class HlsPlaybackAdapter {
     this.pendingSeekSec = null;
     this.readyResolver = null;
     this.readyPromise = Promise.resolve();
-    this._englishTrackIndex = null;
-    this._englishTextTrack = null;
+    this._subtitleTrackIndex = null;
+    this._subtitleTextTrack = null;
     this._hasSubtitleTrack = false;
     // _subtitleEnabled and _subtitleTrackListener survive destroy - component owns them.
   }

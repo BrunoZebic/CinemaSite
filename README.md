@@ -58,14 +58,45 @@ Manifest hardening notes:
 - signed manifest URL is minted in bootstrap only after invite-cookie validation
 - unsigned manifest URLs are never returned in production bootstrap responses
 
+## Prepare a Film
+
+One command converts a film, uploads it to Bunny, selects it for the room and checks that it plays:
+
+```bash
+pnpm kino:prepare stalker "2027-01-02 20:30"             # checks and estimates only
+pnpm kino:prepare stalker "2027-01-02 20:30" --confirm   # does it
+```
+
+(`corepack pnpm ...` if `pnpm` is not installed. Run `pnpm install` once first.)
+
+- The film is a file, or part of its name in `~/Movies`. The showtime is your local time. The room is `demo` unless you give `--room`.
+- Croatian subtitles come from `<film>.hr.srt` next to the film, or from inside it.
+- Without `--confirm`, nothing is uploaded and the screening is not touched.
+- Stop it with Ctrl+C; the same command continues where it stopped. The original film is only read.
+- Converted films stay in `~/.local/share/kino`. Delete a folder there once its screening is over.
+- `pnpm kino:prepare --help` lists all options.
+
+**Once, before the first film:** the command reads its keys from `~/.config/kino/keys.env`, outside this repository.
+
+```bash
+mkdir -p ~/.config/kino
+cp kino-keys.example.env ~/.config/kino/keys.env
+chmod 600 ~/.config/kino/keys.env
+```
+
+Fill in that copy. [kino-keys.example.env](kino-keys.example.env) says where each key is found. Uploading needs the password of the Bunny *storage zone*; the token key alone is not enough.
+
+ffmpeg and the silent browser for the playback check are taken from the system or, if missing, from a temporary `nix` package. `pnpm test:kino` tests the command with a generated film and stand-ins for Bunny, the database and the site.
+
 ## Bunny HLS Checklist
 
 - MIME types:
   - `.m3u8` -> `application/vnd.apple.mpegurl`
   - `.ts` -> `video/mp2t`
   - `.m4s` -> `video/iso.segment`
+  - `.vtt` -> `text/vtt`
 - byte-range requests enabled
-- CORS allows your Vercel origin(s)
+- CORS allows your Vercel origin(s), for `.m3u8`, `.ts` and `.vtt`
 - CDN caching enabled for segments and playlists
 
 5. Start development server:
@@ -92,6 +123,8 @@ http://localhost:3000/premiere/demo
 - `pnpm lint`
 - `pnpm build`
 - `pnpm test:hls:unit`
+- `pnpm kino:prepare <film> "<showtime>"`
+- `pnpm test:kino`
 - `pnpm start`
 - `pnpm test:hls:url -- --url "<manifest-url>"`
 - `pnpm test:hls:bunny -- --room demo`
