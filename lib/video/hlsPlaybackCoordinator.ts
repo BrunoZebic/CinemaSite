@@ -16,6 +16,7 @@ import type {
 } from "@/lib/premiere/types";
 import {
   HlsPlaybackAdapter,
+  isStallHarmless,
   type HlsAdapterLifecycleDebug,
   type HlsFatalError,
 } from "@/lib/video/hlsAdapterCore";
@@ -52,6 +53,7 @@ const RECOVERY_READY_TIMEOUT_MS = 10000;
 const HARD_SEEK_THRESHOLD_SEC = 2;
 const INITIAL_ALIGNMENT_THRESHOLD_SEC = 0.5;
 const SOFT_CORRECTION_THRESHOLD_SEC = 0.5;
+const MAX_REALIGNMENTS_AFTER_BUFFERING = 2;
 const SOFT_CORRECTION_MAX_MS = 5000;
 const NO_PROGRESS_WATCHDOG_MS = 12_000;
 const PREEMPTIVE_REFRESH_THRESHOLD_MS = 180_000;
@@ -85,6 +87,7 @@ type VideoEventHandlers = {
   onVolumeChange: () => void;
   onReadyStateEvent: () => void;
   onWaiting: () => void;
+  onStalled: () => void;
   onRecovered: () => void;
   onError: () => void;
 };
@@ -157,6 +160,7 @@ export class HlsPlaybackCoordinator {
   private lastResyncAt: number | null = null;
   private recoveryInFlight = false;
   private liveAlignmentDone = false;
+  private realignmentsAfterBuffering = 0;
   private playPrimed = false;
   private buffering = false;
   private lastDebugSignature = "";
@@ -1489,6 +1493,11 @@ export class HlsPlaybackCoordinator {
     if (!this.isStartupAttemptActive(runId)) {
       return;
     }
+    // The film can move before play() reports back. Ending the attempt then
+    // would leave the start unfinished, without sync correction.
+    if (this.playbackStartState !== "PLAYING") {
+      return;
+    }
     if (currentTime <= 0.25) {
       return;
     }
@@ -1858,6 +1867,8 @@ export class HlsPlaybackCoordinator {
       if (this.destroyed) {
         return;
       }
+      // Buffering stops this loop, so the film has been running since its start.
+      this.realignmentsAfterBuffering = 0;
       void this.syncToCanonicalTime();
     }, LOOP_INTERVAL_MS);
     this.isDriftLoopActive = true;
@@ -2463,6 +2474,7 @@ export class HlsPlaybackCoordinator {
       this.updatePlaybackStartState("PLAYING");
       this.lastResyncAt = this.now();
       this.startupPlayingSince = this.now();
+      this.realignmentsAfterBuffering = 0;
       const playerNow = await adapter.getCurrentTime();
       if (!this.isStartupAttemptActive(attemptId)) {
         return;
@@ -3228,6 +3240,12 @@ export class HlsPlaybackCoordinator {
       this.stopDriftLoop();
     };
 
+    const onStalled = () => {
+      if (!isStallHarmless(video)) {
+        onWaiting();
+      }
+    };
+
     const onRecovered = () => {
       if (this.destroyed || !this.buffering) {
         return;
@@ -3237,11 +3255,16 @@ export class HlsPlaybackCoordinator {
         if (this.playIntent) {
           this.updatePlaybackStartState("PLAYING");
         }
-        void (async () => {
-          await this.syncToCanonicalTime({
-            forceHardSeek: true,
-          });
-        })();
+        // Align as closely as at the start, but only a few times in a row: a
+        // seek makes the browser report "waiting" and then "playing" again, so
+        // seeking here every time would repeat without end.
+        if (
+          this.realignmentsAfterBuffering < MAX_REALIGNMENTS_AFTER_BUFFERING
+        ) {
+          this.realignmentsAfterBuffering += 1;
+          this.liveAlignmentDone = false;
+        }
+        void this.syncToCanonicalTime();
         return;
       }
       if (this.phase === "WAITING") {
@@ -3266,7 +3289,7 @@ export class HlsPlaybackCoordinator {
     video.addEventListener("canplay", onReadyStateEvent);
     video.addEventListener("playing", onReadyStateEvent);
     video.addEventListener("waiting", onWaiting);
-    video.addEventListener("stalled", onWaiting);
+    video.addEventListener("stalled", onStalled);
     video.addEventListener("canplay", onRecovered);
     video.addEventListener("playing", onRecovered);
     video.addEventListener("error", onError);
@@ -3278,6 +3301,7 @@ export class HlsPlaybackCoordinator {
       onVolumeChange,
       onReadyStateEvent,
       onWaiting,
+      onStalled,
       onRecovered,
       onError,
     };
@@ -3300,7 +3324,7 @@ export class HlsPlaybackCoordinator {
     video.removeEventListener("canplay", handlers.onReadyStateEvent);
     video.removeEventListener("playing", handlers.onReadyStateEvent);
     video.removeEventListener("waiting", handlers.onWaiting);
-    video.removeEventListener("stalled", handlers.onWaiting);
+    video.removeEventListener("stalled", handlers.onStalled);
     video.removeEventListener("canplay", handlers.onRecovered);
     video.removeEventListener("playing", handlers.onRecovered);
     video.removeEventListener("error", handlers.onError);

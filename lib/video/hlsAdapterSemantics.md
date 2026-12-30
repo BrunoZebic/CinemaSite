@@ -12,6 +12,10 @@ This document locks the internal contract for `HlsPlaybackAdapter`.
 - `hls.js` playback reaches READY only after media is attached, the manifest is parsed, metadata is loaded, and the media is seekable.
 - `waitUntilReady()` timeout errors must include the current readiness stage in the form `Stage: <stage>`.
 
+## Buffering
+- `waiting` starts buffering; `canplay` and `playing` end it.
+- `stalled` starts buffering only when `readyState < 3`. Safari also sends it while the film runs on from its buffer.
+
 ## Fatal Mapping
 - HLS `401` and `403` responses are treated as fatal even when the Hls event payload sets `fatal: false`.
 - Non-fatal non-forbidden Hls errors do not mutate adapter fatal state.
