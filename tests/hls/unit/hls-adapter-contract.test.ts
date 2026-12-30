@@ -86,6 +86,13 @@ test("buffering flags flip on waiting/stalled and clear on canplay/playing", asy
 
   video.emit("playing", { paused: false });
   assert.equal(adapter.isBuffering(), false);
+
+  video.emit("stalled", { readyState: 2 });
+  assert.equal(adapter.isBuffering(), true);
+
+  video.emit("playing", { readyState: 4 });
+  video.emit("stalled");
+  assert.equal(adapter.isBuffering(), false, "the film still runs from its buffer");
 });
 
 test(

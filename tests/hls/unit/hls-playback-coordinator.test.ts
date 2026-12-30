@@ -1049,12 +1049,10 @@ async function enterRoomBeforeStart(
   t.mock.timers.tick(0);
   await flushMicrotasks();
 
-  const startFilm = async ({ expectPlayingState = true } = {}) => {
+  const startFilm = async () => {
     t.mock.timers.tick(65_000);
     await setPhase("LIVE");
-    if (expectPlayingState) {
-      assert.equal(coordinator.getSnapshot().playbackStartState, "PLAYING");
-    }
+    assert.equal(coordinator.getSnapshot().playbackStartState, "PLAYING");
   };
   return { adapter, coordinator, video, startFilm };
 }
@@ -1092,7 +1090,7 @@ test(
       video.emit("timeupdate", { currentTime: 5 });
     };
 
-    await startFilm({ expectPlayingState: false });
+    await startFilm();
 
     assert.equal(coordinator.getDebugState().runEndedReason, "progress_reached");
     assert.equal(video.muted, false);
@@ -1198,5 +1196,188 @@ test(
     await coordinator.retryFromDegraded();
     await flushMicrotasks();
     assert.equal(video.muted, true);
+  },
+);
+
+/**
+ * Reports events in the order a browser does: the film moves, and says so,
+ * before play() resolves, and a seek interrupts a running film.
+ */
+class BrowserOrderAdapter extends ControllableFakeAdapter {
+  async play(): Promise<void> {
+    this.playCalls += 1;
+    const video = this.video;
+    if (!video?.paused) {
+      return;
+    }
+    video.paused = false;
+    video.dispatchEvent(new Event("play"));
+    video.emit("timeupdate", { currentTime: video.currentTime + 0.3 });
+    await this.playGate?.();
+  }
+
+  async seekTo(seconds: number): Promise<void> {
+    await super.seekTo(seconds);
+    const video = this.video;
+    if (!video || video.paused) {
+      return;
+    }
+    video.emit("waiting");
+    await Promise.resolve();
+    video.emit("canplay");
+    video.emit("playing");
+  }
+}
+
+async function joinLate(
+  t: TestContext,
+  adapter = new BrowserOrderAdapter(),
+) {
+  const baseNow = 1_700_000_000_000;
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: baseNow });
+  const video = new TestVideoElement();
+  const coordinator = new HlsPlaybackCoordinator({
+    createAdapter: () => adapter,
+    exposeE2EProbe: false,
+  });
+  t.after(() => {
+    coordinator.destroy();
+    t.mock.timers.reset();
+  });
+  coordinator.attachVideoElement(video as unknown as HTMLVideoElement);
+  coordinator.updateInputs(makeInputs(baseNow));
+  await flushMicrotasks();
+
+  const elapse = async (ms: number) => {
+    t.mock.timers.tick(ms);
+    await flushMicrotasks();
+  };
+  const targetSec = () => (Date.now() - baseNow) / 1000 + 30;
+  return { adapter, coordinator, video, elapse, targetSec };
+}
+
+function assertCorrecting(coordinator: HlsPlaybackCoordinator): void {
+  assert.equal(coordinator.getSnapshot().playbackStartState, "PLAYING");
+  assert.equal(coordinator.getDebugState().isDriftLoopActive, true);
+}
+
+test(
+  "a late join that moves before play() resolves is kept in sync",
+  { concurrency: false },
+  async (t) => {
+    const { adapter, coordinator, video, elapse, targetSec } = await joinLate(t);
+    assertCorrecting(coordinator);
+
+    // The film is ten seconds behind; the next check must notice.
+    video.currentTime -= 10;
+    adapter.seekCalls.length = 0;
+    await elapse(1_500);
+    assert.ok(
+      Math.abs(video.currentTime - targetSec()) < 0.5,
+      `film at ${video.currentTime}, room at ${targetSec()}`,
+    );
+    assert.equal(adapter.seekCalls.length, 1, "one jump, not a chain of them");
+    assertCorrecting(coordinator);
+  },
+);
+
+test(
+  "a film that runs again after buffering jumps once to the room clock",
+  { concurrency: false },
+  async (t) => {
+    const { adapter, coordinator, video, elapse, targetSec } = await joinLate(t);
+    adapter.seekCalls.length = 0;
+    video.emit("waiting", { readyState: 2 });
+    assert.equal(coordinator.getSnapshot().playbackStartState, "BUFFERING");
+    await elapse(10_000);
+    video.emit("canplay", { readyState: 4 });
+    video.emit("playing");
+    await flushMicrotasks();
+
+    assert.deepEqual(adapter.seekCalls, [targetSec()]);
+    assertCorrecting(coordinator);
+  },
+);
+
+test(
+  "a connection too slow to align exactly does not cause endless jumps",
+  { concurrency: false },
+  async (t) => {
+    const { adapter, coordinator, video, elapse, targetSec } = await joinLate(t);
+    adapter.seekCalls.length = 0;
+    // Every jump takes 1.2 s to load, so the film is always late again.
+    for (let i = 0; i < 6; i += 1) {
+      video.emit("waiting", { readyState: 2 });
+      await elapse(1_200);
+      video.currentTime = targetSec() - 1.2;
+      video.emit("canplay", { readyState: 4 });
+      video.emit("playing");
+      await flushMicrotasks();
+    }
+
+    assert.ok(
+      adapter.seekCalls.length >= 1 && adapter.seekCalls.length <= 2,
+      `${adapter.seekCalls.length} jumps`,
+    );
+    assertCorrecting(coordinator);
+  },
+);
+
+test(
+  "a paused download does not count as buffering while the film runs on",
+  { concurrency: false },
+  async (t) => {
+    const { coordinator, video } = await joinLate(t);
+    video.emit("stalled", { readyState: 4 });
+    assertCorrecting(coordinator);
+
+    video.emit("stalled", { readyState: 2 });
+    assert.equal(coordinator.getSnapshot().playbackStartState, "BUFFERING");
+  },
+);
+
+test(
+  "sync correction is back after a pause and automatic resume",
+  { concurrency: false },
+  async (t) => {
+    const { coordinator, video, elapse, targetSec } = await joinLate(t);
+    video.emit("pause", { paused: true });
+    await elapse(2_000);
+
+    assert.equal(video.paused, false);
+    assert.ok(Math.abs(video.currentTime - targetSec()) < 0.5);
+    assertCorrecting(coordinator);
+  },
+);
+
+test(
+  "sync correction is back after a restart with a new stream",
+  { concurrency: false },
+  async (t) => {
+    const { coordinator, video } = await joinLate(t);
+    video.paused = true;
+    await coordinator.retryFromDegraded();
+    await flushMicrotasks();
+
+    assertCorrecting(coordinator);
+  },
+);
+
+test(
+  "a start the browser refuses after the film moved still asks for a tap",
+  { concurrency: false },
+  async (t) => {
+    const adapter = new BrowserOrderAdapter();
+    adapter.playGate = async () => {
+      adapter.video!.paused = true;
+      throw Object.assign(new Error("play() needs a gesture"), {
+        name: "NotAllowedError",
+      });
+    };
+    const { coordinator } = await joinLate(t, adapter);
+
+    assert.equal(coordinator.getSnapshot().playbackStartState, "BLOCKED_AUTOPLAY");
+    assert.equal(coordinator.getSnapshot().autoplayBlocked, true);
+    assert.equal(coordinator.getDebugState().isDriftLoopActive, false);
   },
 );

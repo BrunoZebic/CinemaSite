@@ -119,6 +119,14 @@ function isFatalForbiddenCode(statusCode: unknown): boolean {
   return statusCode === 401 || statusCode === 403;
 }
 
+/**
+ * "stalled" only means that the download paused. Safari also sends it while the
+ * film runs on from its buffer, and then no "playing" follows to clear it.
+ */
+export function isStallHarmless(video: HTMLVideoElement): boolean {
+  return video.readyState >= 3;
+}
+
 export function normalizeSeekTarget(seconds: number): number {
   if (!Number.isFinite(seconds)) {
     return 0;
@@ -515,6 +523,9 @@ export class HlsPlaybackAdapter {
       this.buffering = true;
     });
     this.addVideoListener(video, "stalled", generation, () => {
+      if (isStallHarmless(video)) {
+        return;
+      }
       this.buffering = true;
     });
     this.addVideoListener(video, "error", generation, () => {
