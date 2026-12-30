@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, statfs, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -8,6 +8,7 @@ import { createStorageClient, describeFiles } from "./bunnyStorage";
 import {
   convertPicture,
   estimateConversion,
+  isPictureDone,
   neededDiskBytes,
   packageStream,
   planRenditions,
@@ -19,6 +20,7 @@ import { describeCosts } from "./costs";
 import { KinoError } from "./errors";
 import { chooseAudio, fileName, fingerprintFilm, probeFilm } from "./film";
 import { createRedactor, keysFilePath, readKeys, type Keys } from "./keys";
+import { lockFolder } from "./lock";
 import {
   findFilm,
   formatBytes,
@@ -37,7 +39,14 @@ import {
 } from "./screening";
 import { chooseSubtitles } from "./subtitles";
 import { findFfmpeg, findTestBrowser, stopAllTools } from "./tools";
-import { checkCdnFile, checkPlayback, checkSite, createCdnReader, pickSamples } from "./verify";
+import {
+  checkCdnFile,
+  checkPlayback,
+  checkSite,
+  createCdnReader,
+  pickProbes,
+  pickSamples,
+} from "./verify";
 
 const USAGE = `Prepares a film for projection: converts it, uploads it to Bunny, selects it for
 the room and checks that it plays.
@@ -55,7 +64,7 @@ Options:
   --audio <number>      sound track, counted from 1 (default: the main one)
   --viewers <number>    viewers for the cost estimate (default: 10)
   --convert-only        converts on this computer, uploads and selects nothing
-  --replace-running     allows replacing a screening that runs or starts soon
+  --replace-running     allows changing a screening that runs or starts soon
   --confirm             uploads to Bunny and changes the screening
 
 Stop it with Ctrl+C at any time; the same command continues where it stopped.
@@ -69,25 +78,6 @@ const say = (line: string) => process.stdout.write(`${redact(line)}\n`);
 
 function shortHash(...parts: string[]): string {
   return createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 10);
-}
-
-function lockFolder(dir: string): () => void {
-  const lockPath = path.join(dir, "lock");
-  try {
-    const pid = Number(readFileSync(lockPath, "utf8"));
-    process.kill(pid, 0);
-    throw new KinoError(
-      `This film is already being prepared by another run (process ${pid}).`,
-    );
-  } catch (error) {
-    if (error instanceof KinoError) {
-      throw error;
-    }
-    // No lock, or its process is gone.
-    rmSync(lockPath, { force: true });
-  }
-  writeFileSync(lockPath, String(process.pid), { flag: "wx" });
-  return () => rmSync(lockPath, { force: true });
 }
 
 async function getEstimate(
@@ -230,13 +220,14 @@ async function main(): Promise<void> {
   const estimate = await getEstimate(workDir, (tempDir) =>
     estimateConversion(tools, film, tempDir),
   );
+  const pictureDone = isPictureDone(workDir);
   const encodeShare = await remainingEncodeShare(workDir, film);
   const encodeSecLeft = estimate.encodeSec * encodeShare;
   say(
     `Converted:  about ${formatBytes(estimate.bytes)}, H.264 ${renditions.map(({ width, height }) => `${width}x${height}`).join(" and ")}. ` +
-      (encodeShare
-        ? `Takes about ${formatDuration(encodeSecLeft)} on this computer.`
-        : "Already converted."),
+      (pictureDone
+        ? "Already converted."
+        : `Takes about ${formatDuration(encodeSecLeft)} on this computer.`),
   );
   for (const line of describeCosts(estimate.bytes, estimate.highBytes, viewers)) {
     say(`Cost:       ${line}`);
@@ -246,7 +237,7 @@ async function main(): Promise<void> {
   await mkdir(workRoot, { recursive: true });
   const disk = await statfs(workRoot);
   const freeBytes = disk.bavail * disk.bsize;
-  const neededBytes = encodeShare ? neededDiskBytes(estimate) * encodeShare : 0;
+  const neededBytes = pictureDone ? 0 : neededDiskBytes(estimate, encodeShare);
   say(`Disk:       ${formatBytes(freeBytes)} free, up to ${formatBytes(neededBytes)} needed`);
   if (freeBytes < neededBytes) {
     problems.push(`Not enough free disk space in ${workRoot}.`);
@@ -339,20 +330,24 @@ async function main(): Promise<void> {
   const siteUrl = keys.KINO_SITE_URL;
   const missing = await storage.findMissing(remoteDir, files);
   if (missing.length) {
-    // One small piece goes all the way first: a wrong setting shows up before
-    // gigabytes are uploaded.
-    const probe =
-      files.find((file) => file.remotePath.startsWith("subs/")) ?? files[0];
-    await storage.upload(remoteDir, probe);
-    await checkCdnFile(cdn, probe, siteUrl);
+    // One small file of every kind goes all the way first: a wrong setting shows
+    // up before gigabytes are uploaded.
+    const probes = pickProbes(files);
+    for (const probe of probes) {
+      if (missing.includes(probe)) {
+        await storage.upload(remoteDir, probe);
+      }
+      await checkCdnFile(cdn, probe, siteUrl);
+    }
 
-    const missingBytes = missing.reduce((sum, file) => sum + file.length, 0);
+    const rest = missing.filter((file) => !probes.includes(file));
+    const missingBytes = rest.reduce((sum, file) => sum + file.length, 0);
     say(
       `Upload:     ${formatBytes(missingBytes)}${missing.length < files.length ? " still missing" : ""}`,
     );
     const startedAt = Date.now();
     let lastShown = startedAt;
-    await storage.uploadAll(remoteDir, missing, (uploaded) => {
+    await storage.uploadAll(remoteDir, rest, (uploaded) => {
       if (Date.now() - lastShown < 30_000 && uploaded < missingBytes) {
         return;
       }

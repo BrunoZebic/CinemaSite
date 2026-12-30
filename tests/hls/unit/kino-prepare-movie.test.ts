@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { planRenditions, planTiming } from "../../../scripts/kino/convert";
+import {
+  describePlaylistProblem,
+  neededDiskBytes,
+  planRenditions,
+  planTiming,
+} from "../../../scripts/kino/convert";
 import { describeCosts } from "../../../scripts/kino/costs";
 import {
   chooseAudio,
@@ -18,6 +25,7 @@ import {
   readKeys,
   toKeys,
 } from "../../../scripts/kino/keys";
+import { lockFolder } from "../../../scripts/kino/lock";
 import {
   findFilm,
   parseRoom,
@@ -36,6 +44,7 @@ import {
   parseSubtitles,
   repairCroatianLetters,
 } from "../../../scripts/kino/subtitles";
+import { pickProbes } from "../../../scripts/kino/verify";
 
 const STALKER: ProbeOutput = {
   format: { duration: "9714.311" },
@@ -168,6 +177,60 @@ test("parts are whole numbers of segments and cover the film", () => {
   assert.equal(timing.segmentFrames, 144);
   assert.equal(timing.partFrames % timing.segmentFrames, 0);
   assert.equal(timing.partCount, 81);
+});
+
+test("playlists may differ by rounding, not by a frame", () => {
+  const frameSec = 1001 / 24000;
+  const playlist = (durations: number[]) =>
+    ["#EXTM3U", ...durations.map((value, i) => `#EXTINF:${value.toFixed(6)},\nseg_${i}.ts`)].join("\n");
+  // As long as Stalker: 1619 pieces.
+  const pieces = Array<number>(1619).fill(144 * frameSec);
+  const total = pieces.reduce((sum, value) => sum + value, 0);
+  const problem = (other: number[], durationSec = total) =>
+    describePlaylistProblem([playlist(pieces), playlist(other)], durationSec, frameSec);
+  const change = (index: number, by: number) =>
+    pieces.map((value, i) => (i === index ? value + by : value));
+
+  assert.equal(problem(pieces), null);
+  assert.equal(problem(pieces.map((value, i) => value + (i % 2 ? 1e-4 : -1e-4))), null);
+  assert.equal(problem(change(1618, 0.001)), null);
+  assert.match(problem(change(800, -frameSec))!, /piece 801 lasts/);
+  assert.match(problem(change(1618, frameSec))!, /piece 1619 lasts/);
+  // One frame moved over a cut: same count, same total.
+  assert.match(
+    problem(change(5, frameSec).map((value, i) => (i === 6 ? value - frameSec : value)))!,
+    /piece 6 lasts/,
+  );
+  assert.match(problem(pieces.slice(1))!, /1619 pieces, another 1618/);
+  assert.match(problem(pieces, total + 6)!, /the film/);
+});
+
+test("a nearly finished conversion still needs room for the whole stream", () => {
+  const estimate = { bytes: 4e9, highBytes: 3e9, encodeSec: 1 };
+  assert.equal(neededDiskBytes(estimate, 1), 13e9);
+  assert.equal(neededDiskBytes(estimate, 0), 7e9);
+});
+
+test("one small file of every kind is tried first, never the master", () => {
+  const file = (remotePath: string, length: number) => ({
+    remotePath,
+    localPath: "",
+    length,
+    checksum: "",
+  });
+  const files = [
+    file("subs/index.m3u8", 90),
+    file("subs/sub_00000.vtt", 40),
+    file("subs/sub_00001.vtt", 20),
+    file("high/index.m3u8", 80),
+    file("high/seg_00000.ts", 4000),
+    file("low/seg_00000.ts", 300),
+    file("master.m3u8", 10),
+  ];
+  assert.deepEqual(
+    pickProbes(files).map(({ remotePath }) => remotePath),
+    ["high/index.m3u8", "subs/sub_00001.vtt", "low/seg_00000.ts"],
+  );
 });
 
 test("subtitles: a file next to the film wins, then the track inside, else stop", () => {
@@ -311,9 +374,12 @@ const CURRENT: ScreeningRow = {
 const WANTED = {
   room: "demo",
   startUnixMs: NOW + 72 * HOUR_MS,
+  title: "New film",
   inviteCode: null,
+  hostPassphrase: null,
   manifestPath: "/screenings/new/master.m3u8",
 };
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 test("a running or soon starting screening is protected", () => {
   const at = (startsInHours: number, replace = false) =>
@@ -333,14 +399,95 @@ test("a running or soon starting screening is protected", () => {
   assert.match(at(-10).notes.join(), /is over/);
 });
 
-test("the same film at the same time is not a replacement", () => {
+test("the same film at the same time: nothing to change is always fine", () => {
   const review = reviewRoom(
-    { ...CURRENT, premiere_start_unix_ms: NOW + HOUR_MS },
-    { ...WANTED, startUnixMs: NOW + HOUR_MS, manifestPath: CURRENT.video_manifest_path! },
+    {
+      ...CURRENT,
+      premiere_start_unix_ms: NOW + HOUR_MS,
+      invite_code_hash: sha256("code"),
+      host_passphrase_hash: sha256("phrase"),
+    },
+    {
+      room: "demo",
+      title: CURRENT.title,
+      startUnixMs: NOW + HOUR_MS,
+      manifestPath: CURRENT.video_manifest_path!,
+      inviteCode: "code",
+      hostPassphrase: "phrase",
+    },
     false,
     NOW,
   );
   assert.equal(review.blocker, null);
+  assert.deepEqual(review.notes, ["This film is already selected for this time."]);
+});
+
+test("the same film at the same time: other changes are named and guarded", () => {
+  const at = (startsInHours: number, changes: object, replace = false) =>
+    reviewRoom(
+      { ...CURRENT, premiere_start_unix_ms: NOW + startsInHours * HOUR_MS },
+      {
+        ...WANTED,
+        title: CURRENT.title,
+        startUnixMs: NOW + startsInHours * HOUR_MS,
+        manifestPath: CURRENT.video_manifest_path!,
+        ...changes,
+      },
+      replace,
+      NOW,
+    );
+  const cases: Array<[object, RegExp]> = [
+    [{ title: "Typo fixed" }, /title changes from "Old film" to "Typo fixed"/],
+    [{ inviteCode: "other" }, /invite code changes/],
+    [{ hostPassphrase: "other" }, /host passphrase changes/],
+  ];
+  for (const [changes, expected] of cases) {
+    const early = at(48, changes);
+    assert.equal(early.blocker, null);
+    assert.match(early.notes.join(), expected);
+    assert.doesNotMatch(early.notes.join(), /replaces/);
+
+    assert.match(at(1, changes).blocker!, /about to start/);
+    assert.match(at(1, changes).blocker!, expected);
+    const forced = at(1, changes, true);
+    assert.equal(forced.blocker, null);
+    assert.match(forced.notes.join(), /WARNING/);
+    assert.match(forced.notes.join(), expected);
+  }
+});
+
+test("another film: a new host passphrase is named", () => {
+  assert.match(
+    reviewRoom(CURRENT, { ...WANTED, hostPassphrase: "other" }, false, NOW).notes.join(),
+    /host passphrase changes/,
+  );
+});
+
+test("a lock holds only while its run is alive", () => {
+  withTempDir((dir) => {
+    const lock = path.join(dir, "lock");
+    const gone = String(spawnSync(process.execPath, ["-e", ""]).pid);
+    for (const left of ["", "\n", "0", "-1", "12.5", "abc", "\0\0\0\0", "99999999999999", gone]) {
+      writeFileSync(lock, left);
+      const unlock = lockFolder(dir);
+      assert.equal(readFileSync(lock, "utf8"), String(process.pid), JSON.stringify(left));
+      unlock();
+      assert.ok(!existsSync(lock));
+    }
+    lockFolder(dir);
+    assert.throws(() => lockFolder(dir), /already being prepared/);
+  });
+});
+
+test("a keys file copied into the repository stays out of git", () => {
+  const isIgnored = (file: string) =>
+    spawnSync("git", ["check-ignore", "--no-index", "-q", file]).status === 0;
+  for (const file of ["keys.env", "kino-keys.env", "scripts/kino/keys.env", "keys.env.bak", "keys.env~", ".env.local"]) {
+    assert.ok(isIgnored(file), file);
+  }
+  for (const file of ["kino-keys.example.env", ".env.example", "scripts/kino/keys.ts"]) {
+    assert.ok(!isIgnored(file), file);
+  }
 });
 
 test("a room without an invite code is refused", () => {

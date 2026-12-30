@@ -31,6 +31,10 @@ export async function startStandIns() {
     puts: [] as string[],
     failNextPuts: 0,
     cdnIsPublic: false,
+    /** Statuses the CDN gives next, whatever is asked, as during a short lag. */
+    cdnNextStatuses: [] as number[],
+    /** Extensions missing in the pull zone's CORS list, for example ".ts". */
+    cdnWithoutCors: [] as string[],
     cdnRequests: [] as Array<{
       filePath: string;
       form: TokenForm;
@@ -100,11 +104,15 @@ export async function startStandIns() {
       TOKEN_KEY,
     );
     const file = state.files.get(filePath);
-    const status = !allowed && !state.cdnIsPublic ? 403 : file ? 200 : 404;
+    const status =
+      state.cdnNextStatuses.shift() ??
+      (!allowed && !state.cdnIsPublic ? 403 : file ? 200 : 404);
     state.cdnRequests.push({ filePath, form, token, status });
     return response
       .writeHead(status, {
-        "Access-Control-Allow-Origin": "*",
+        ...(state.cdnWithoutCors.includes(path.extname(filePath))
+          ? {}
+          : { "Access-Control-Allow-Origin": "*" }),
         "Access-Control-Allow-Headers": "*",
         "Content-Type":
           CONTENT_TYPES[path.extname(filePath)] ?? "application/octet-stream",
