@@ -484,12 +484,8 @@ export class HlsPlaybackCoordinator {
         }
         console.error(error);
         if (isAutoplayBlockedError(error)) {
-          this.setAutoplayBlockedState(true);
-          this.playIntent = false;
-          this.updatePlaybackStartState(
-            this.requiresPriming ? "PRIMING_REQUIRED" : "BLOCKED_AUTOPLAY",
-          );
-          this.stopDriftLoop();
+          this.setPrimed(false);
+          this.enterAutoplayBlockedState();
           return;
         }
         if (isAuthSuspectedError(error)) {
@@ -1106,6 +1102,27 @@ export class HlsPlaybackCoordinator {
     this.emitUiChange();
   }
 
+  /**
+   * The browser refused to play, so only a tap helps. PRIMING_REQUIRED stands
+   * for a viewer who has not walked in yet; for everyone else it would show no
+   * doors and leave nothing to tap.
+   */
+  private enterAutoplayBlockedState(): void {
+    this.playIntent = false;
+    this.setAutoplayBlockedState(true);
+    this.setBufferingState(false);
+    this.clearShortProgressCheck();
+    if (this.activeStartupAttempt !== 0) {
+      this.endStartupAttempt(this.activeStartupAttempt, "play_failed");
+    }
+    this.updatePlaybackStartState(
+      this.requiresPriming && !this.playPrimed
+        ? "PRIMING_REQUIRED"
+        : "BLOCKED_AUTOPLAY",
+    );
+    this.stopDriftLoop();
+  }
+
   private updateLastErrorClass(next: HlsRecoveryErrorClass | null): void {
     if (this.lastErrorClass === next) {
       return;
@@ -1157,7 +1174,17 @@ export class HlsPlaybackCoordinator {
       // sync is better than none; the button then honestly shows "Muted".
       this.forcedMute = "blocked";
       video.muted = true;
-      void video.play().catch(() => {});
+      void video.play().catch((error) => {
+        if (
+          isAutoplayBlockedError(error) &&
+          !this.destroyed &&
+          this.phase === "LIVE" &&
+          this.videoElement === video &&
+          video.paused
+        ) {
+          this.enterAutoplayBlockedState();
+        }
+      });
     }
     this.syncMutedState(video);
     this.emitUiChange();
@@ -2226,17 +2253,7 @@ export class HlsPlaybackCoordinator {
           return;
         }
         if (isAutoplayBlockedError(error)) {
-          this.setAutoplayBlockedState(true);
-          this.setBufferingState(false);
-          this.clearShortProgressCheck();
-          this.updatePlaybackStartState("BLOCKED_AUTOPLAY");
-          this.stopDriftLoop();
-          this.publishDebugState({
-            targetTime,
-            buffering: false,
-            playbackStartState: "BLOCKED_AUTOPLAY",
-            autoplayBlocked: true,
-          });
+          this.enterAutoplayBlockedState();
           return;
         }
         throw error;
@@ -2500,22 +2517,7 @@ export class HlsPlaybackCoordinator {
       }
 
       if (isAutoplayBlockedError(error)) {
-        this.playIntent = false;
-        this.setAutoplayBlockedState(true);
-        this.updatePlaybackStartState(
-          this.requiresPriming ? "PRIMING_REQUIRED" : "BLOCKED_AUTOPLAY",
-        );
-        this.stopDriftLoop();
-        if (attemptId !== 0) {
-          this.endStartupAttempt(attemptId, "play_failed");
-        }
-        this.publishDebugState({
-          playbackStartState: this.requiresPriming
-            ? "PRIMING_REQUIRED"
-            : "BLOCKED_AUTOPLAY",
-          autoplayBlocked: true,
-          playIntentActive: false,
-        });
+        this.enterAutoplayBlockedState();
         return;
       }
 
@@ -3168,6 +3170,19 @@ export class HlsPlaybackCoordinator {
           video.currentTime || 0,
           false,
         );
+      }
+      if (
+        this.playbackStartState === "BLOCKED_AUTOPLAY" &&
+        this.phase === "LIVE" &&
+        !this.gestureTapInFlight &&
+        !video.paused
+      ) {
+        // Started without the doors, e.g. with the play button of the phone's
+        // own full-screen player. It still has to catch up with the room.
+        void this.startPlaybackFromCanonical({
+          forceHardSeek: true,
+          source: "resume",
+        });
       }
     };
 
