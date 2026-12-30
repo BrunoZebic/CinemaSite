@@ -377,7 +377,8 @@ test.describe("Phase Transition UI", () => {
     const transitionSnapshot = await waitForTransitionKind(page, "to-live");
     expect(transitionSnapshot.playerPhaseVisualState).toBe("transitioning");
     expect(transitionSnapshot.playerTransitionKind).toBe("to-live");
-    // The curtain opens on a running film, not on the clock.
+    // The curtain opens on a running film, not on the clock, and its sound
+    // plays together with the film's: the start may not leave the film muted.
     const opening = await page.evaluate(() => {
       const video = document.querySelector("video");
       return {
@@ -385,9 +386,14 @@ test.describe("Phase Transition UI", () => {
           .querySelector('[data-testid="player-presentation-shell"]')
           ?.getAttribute("data-curtain"),
         filmIsRunning: Boolean(video && !video.paused && video.currentTime > 0),
+        filmIsMuted: video?.muted,
       };
     });
-    expect(opening).toEqual({ curtain: "released", filmIsRunning: true });
+    expect(opening).toEqual({
+      curtain: "released",
+      filmIsRunning: true,
+      filmIsMuted: false,
+    });
 
     const liveSnapshot = await waitForSteadyPhase(page, "LIVE");
     expect(liveSnapshot.countdownLabel).toBe("Silence in");

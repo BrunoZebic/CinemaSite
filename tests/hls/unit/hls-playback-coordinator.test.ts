@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import type { VideoSyncDebugState } from "../../../components/Video/types";
 import type {
   RoomBootstrap,
@@ -504,7 +504,9 @@ test(
     await flushMicrotasks(8);
 
     assert.equal(dismissed, true);
-    assert.equal(video.muted, true);
+    // The start was muted; once paused again the viewer's sound is back.
+    assert.equal(video.muted, false);
+    assert.equal(coordinator.getSnapshot().isMuted, false);
     assert.equal(video.paused, true);
     const primedSnap = coordinator.getSnapshot();
     const primedDebug = coordinator.getDebugState();
@@ -985,5 +987,216 @@ test(
     assert.equal(adapter.seekCalls.length, seekCallsBeforeDestroy);
     assert.equal(subscriberCalls, subscriberCallsBeforeDestroy);
     assert.equal(fakeWindow.__HLS_E2E_PROBE__, undefined);
+  },
+);
+
+/** Notes whether the film was muted each time the coordinator pressed play. */
+class SoundObservingAdapter extends ControllableFakeAdapter {
+  mutedAtPlay: boolean[] = [];
+
+  async play(): Promise<void> {
+    this.mutedAtPlay.push(Boolean(this.video?.muted));
+    await super.play();
+  }
+}
+
+/** Behaves like a browser that pauses a film which unmutes without permission. */
+class SoundRefusingVideoElement extends TestVideoElement {
+  private mutedValue = false;
+
+  constructor() {
+    super();
+    Object.defineProperty(this, "muted", {
+      get: () => this.mutedValue,
+      set: (next: boolean) => {
+        if (this.mutedValue && !next) {
+          this.paused = true;
+        }
+        this.mutedValue = next;
+      },
+    });
+  }
+}
+
+async function enterRoomBeforeStart(
+  t: TestContext,
+  video: TestVideoElement = new TestVideoElement(),
+) {
+  const baseNow = 1_700_000_000_000;
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: baseNow });
+  const adapter = new SoundObservingAdapter();
+  const coordinator = new HlsPlaybackCoordinator({
+    createAdapter: () => adapter,
+    exposeE2EProbe: false,
+  });
+  t.after(() => {
+    coordinator.destroy();
+    t.mock.timers.reset();
+  });
+  const screening = makeScreening(baseNow + 60_000);
+  const setPhase = async (phase: "WAITING" | "LIVE" | "SILENCE") => {
+    coordinator.updateInputs(
+      makeInputs(baseNow, { screening, phase, requiresPriming: true }),
+    );
+    t.mock.timers.tick(0);
+    await flushMicrotasks();
+  };
+
+  coordinator.attachVideoElement(video as unknown as HTMLVideoElement);
+  await setPhase("WAITING");
+  coordinator.handleOverlayPlaybackTap();
+  await flushMicrotasks();
+  t.mock.timers.tick(0);
+  await flushMicrotasks();
+
+  const startFilm = async ({ expectPlayingState = true } = {}) => {
+    t.mock.timers.tick(65_000);
+    await setPhase("LIVE");
+    if (expectPlayingState) {
+      assert.equal(coordinator.getSnapshot().playbackStartState, "PLAYING");
+    }
+  };
+  return { adapter, coordinator, video, startFilm };
+}
+
+test(
+  "a film start is muted only until it plays, then the viewer's sound is back",
+  { concurrency: false },
+  async (t) => {
+    const { adapter, coordinator, video, startFilm } = await enterRoomBeforeStart(t);
+    coordinator.setVolume(0.4);
+    const mutedSeen = new Set<boolean>();
+    coordinator.subscribe(() => {
+      mutedSeen.add(coordinator.getSnapshot().isMuted);
+    });
+
+    await startFilm();
+
+    assert.equal(adapter.mutedAtPlay[0], true, "the start itself stays muted");
+    assert.equal(video.muted, false);
+    assert.equal(video.volume, 0.4);
+    assert.equal(video.paused, false);
+    assert.deepEqual([...mutedSeen], [false], "the button must not flicker");
+  },
+);
+
+test(
+  "the sound also comes back when the film moves before play() reports back",
+  { concurrency: false },
+  async (t) => {
+    const { adapter, coordinator, video, startFilm } = await enterRoomBeforeStart(t);
+    adapter.playGate = async () => {
+      adapter.playGate = null;
+      video.paused = false;
+      video.dispatchEvent(new Event("play"));
+      video.emit("timeupdate", { currentTime: 5 });
+    };
+
+    await startFilm({ expectPlayingState: false });
+
+    assert.equal(coordinator.getDebugState().runEndedReason, "progress_reached");
+    assert.equal(video.muted, false);
+  },
+);
+
+test(
+  "a viewer who muted the film stays muted through the start",
+  { concurrency: false },
+  async (t) => {
+    const { coordinator, video, startFilm } = await enterRoomBeforeStart(t);
+    coordinator.toggleMute();
+    assert.equal(coordinator.getSnapshot().isMuted, true);
+
+    await startFilm();
+
+    assert.equal(video.muted, true);
+    assert.equal(coordinator.getSnapshot().isMuted, true);
+    coordinator.toggleMute();
+    assert.equal(video.muted, false);
+  },
+);
+
+test(
+  "muting while the film is starting is not undone when it plays",
+  { concurrency: false },
+  async (t) => {
+    const { adapter, coordinator, video, startFilm } = await enterRoomBeforeStart(t);
+    adapter.playGate = async () => {
+      adapter.playGate = null;
+      coordinator.toggleMute();
+    };
+
+    await startFilm();
+
+    assert.equal(video.muted, true);
+    assert.equal(coordinator.getSnapshot().isMuted, true);
+  },
+);
+
+test(
+  "a restart after a stall or a new stream keeps the viewer's sound",
+  { concurrency: false },
+  async (t) => {
+    const { coordinator, video, startFilm } = await enterRoomBeforeStart(t);
+    await startFilm();
+    await coordinator.retryFromDegraded();
+    await flushMicrotasks();
+    assert.equal(video.muted, false);
+    assert.equal(coordinator.getSnapshot().isMuted, false);
+
+    coordinator.toggleMute();
+    await coordinator.retryFromDegraded();
+    await flushMicrotasks();
+    assert.equal(video.muted, true);
+    assert.equal(coordinator.getSnapshot().isMuted, true);
+  },
+);
+
+test(
+  "a browser that refuses sound keeps the film running, muted, and says so",
+  { concurrency: false },
+  async (t) => {
+    const video = new SoundRefusingVideoElement();
+    const { coordinator, startFilm } = await enterRoomBeforeStart(t, video);
+    await startFilm();
+    assert.equal(video.paused, false);
+    assert.equal(video.muted, true);
+    assert.equal(coordinator.getSnapshot().isMuted, true);
+  },
+);
+
+test(
+  "a film that starts without any tap stays muted until the viewer unmutes",
+  { concurrency: false },
+  async () => {
+    const adapter = new SoundObservingAdapter();
+    const video = new TestVideoElement();
+    const coordinator = new HlsPlaybackCoordinator({
+      createAdapter: () => adapter,
+      exposeE2EProbe: false,
+    });
+    coordinator.attachVideoElement(video as unknown as HTMLVideoElement);
+    coordinator.updateInputs(makeInputs(Date.now()));
+    await flushMicrotasks();
+    assert.equal(video.muted, true);
+    assert.equal(coordinator.getSnapshot().isMuted, true);
+    coordinator.toggleMute();
+    assert.equal(video.muted, false);
+    coordinator.destroy();
+  },
+);
+
+test(
+  "mute pressed in the phone's own full-screen player counts as the viewer's choice",
+  { concurrency: false },
+  async (t) => {
+    const { coordinator, video, startFilm } = await enterRoomBeforeStart(t);
+    await startFilm();
+    video.muted = true;
+    video.dispatchEvent(new Event("volumechange"));
+    assert.equal(coordinator.getSnapshot().isMuted, true);
+    await coordinator.retryFromDegraded();
+    await flushMicrotasks();
+    assert.equal(video.muted, true);
   },
 );

@@ -221,6 +221,16 @@ export class HlsPlaybackCoordinator {
   private statusText = "Loading stream...";
   private isMuted = false;
   private volume = 1;
+  /** What the viewer chose. Only the viewer changes it, never a film start. */
+  private viewerMuted = false;
+  /**
+   * Set while the film is muted for a reason that is not the viewer's choice:
+   * "start" until a muted start is through, "blocked" if the browser refused
+   * sound. Each new start tries again.
+   */
+  private forcedMute: "start" | "blocked" | null = null;
+  /** The video element whose sound the viewer has unlocked with a tap. */
+  private soundUnlockedForMountId: number | null = null;
   private isPlaying = false;
   private readyState = 0;
   private playerTime = 0;
@@ -336,6 +346,9 @@ export class HlsPlaybackCoordinator {
     const primed = this.primedForMountId === mountId;
     this.playPrimed = primed;
     this.isPrimed = primed;
+    this.forcedMute = null;
+    node.muted = this.viewerMuted;
+    this.syncMutedState(node);
     this.attachVideoEventListeners(node);
     this.emitUiChange();
     this.publishDebugState({
@@ -414,9 +427,8 @@ export class HlsPlaybackCoordinator {
     this.markGestureTap();
     this.updateLastPlayAttempt("attempted");
 
-    video.muted = true;
-    this.isMuted = true;
-    this.emitUiChange();
+    this.soundUnlockedForMountId = this.videoElementMountId;
+    this.muteForStart(video);
     this.setPrimed(true);
 
     void (async () => {
@@ -451,6 +463,7 @@ export class HlsPlaybackCoordinator {
               return;
             }
             this.pauseVideoWithReason("gesture_waiting_prime");
+            this.restoreViewerSound();
           });
           onDismissGestureOverlay?.();
           return;
@@ -510,8 +523,11 @@ export class HlsPlaybackCoordinator {
     if (!video) {
       return;
     }
-    video.muted = !video.muted;
-    this.isMuted = video.muted;
+    this.viewerMuted = !this.isMuted;
+    this.forcedMute = null;
+    this.soundUnlockedForMountId = this.videoElementMountId;
+    video.muted = this.viewerMuted;
+    this.syncMutedState(video);
     this.emitUiChange();
   };
 
@@ -521,11 +537,14 @@ export class HlsPlaybackCoordinator {
       return;
     }
     video.volume = nextVolume;
-    if (nextVolume > 0 && video.muted) {
+    this.soundUnlockedForMountId = this.videoElementMountId;
+    if (nextVolume > 0) {
+      this.viewerMuted = false;
+      this.forcedMute = null;
       video.muted = false;
     }
     this.volume = nextVolume;
-    this.isMuted = video.muted;
+    this.syncMutedState(video);
     this.emitUiChange();
   };
 
@@ -1102,6 +1121,42 @@ export class HlsPlaybackCoordinator {
       isPrimed: primed,
       primedForMountId: this.primedForMountId,
     });
+  }
+
+  private syncMutedState(video: HTMLVideoElement): void {
+    this.isMuted =
+      this.forcedMute === "start" ? this.viewerMuted : Boolean(video.muted);
+  }
+
+  /** Browsers always allow a muted start, so every start begins muted. */
+  private muteForStart(video: HTMLVideoElement): void {
+    this.forcedMute =
+      this.soundUnlockedForMountId === this.videoElementMountId
+        ? "start"
+        : "blocked";
+    video.muted = true;
+    this.syncMutedState(video);
+    this.emitUiChange();
+  }
+
+  /** Puts the sound back to what the viewer had before a muted start. */
+  private restoreViewerSound(): void {
+    const video = this.videoElement;
+    if (!video || this.forcedMute !== "start") {
+      return;
+    }
+    const wasPlaying = !video.paused;
+    this.forcedMute = null;
+    video.muted = this.viewerMuted;
+    if (wasPlaying && video.paused) {
+      // The browser stops a film it does not allow to sound. A silent film in
+      // sync is better than none; the button then honestly shows "Muted".
+      this.forcedMute = "blocked";
+      video.muted = true;
+      void video.play().catch(() => {});
+    }
+    this.syncMutedState(video);
+    this.emitUiChange();
   }
 
   private syncSubtitleSuppression(): void {
@@ -2175,6 +2230,10 @@ export class HlsPlaybackCoordinator {
         }
         throw error;
       }
+      if (this.destroyed) {
+        return;
+      }
+      this.restoreViewerSound();
     }
 
     if (this.destroyed) {
@@ -2351,17 +2410,18 @@ export class HlsPlaybackCoordinator {
       this.liveAlignmentDone = true;
       this.updatePlaybackStartState("CANONICAL_SEEKED");
 
-      if (!video.muted) {
-        video.muted = true;
-        this.isMuted = true;
-        this.emitUiChange();
-      }
+      this.muteForStart(video);
 
       this.markPlayAttemptStart(attemptId);
       this.updateLastPlayAttempt("attempted");
       try {
         await adapter.play();
         this.updateLastPlayAttempt("video_play_ok");
+        // Not tied to the attempt: a film that is already moving can end its
+        // attempt as "progress_reached" before play() reports back.
+        if (!this.destroyed) {
+          this.restoreViewerSound();
+        }
       } catch (playError) {
         if (!this.isStartupAttemptActive(attemptId)) {
           return;
@@ -3140,7 +3200,14 @@ export class HlsPlaybackCoordinator {
       if (this.destroyed) {
         return;
       }
-      this.isMuted = Boolean(video.muted);
+      if (!video.muted) {
+        this.forcedMute = null;
+      }
+      if (this.forcedMute === null) {
+        // Also covers the phone's own full-screen player and its mute button.
+        this.viewerMuted = Boolean(video.muted);
+      }
+      this.syncMutedState(video);
       this.volume = typeof video.volume === "number" ? video.volume : 1;
       this.emitUiChange();
     };
