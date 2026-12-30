@@ -1,4 +1,4 @@
-import { createHash } from "crypto";
+import { createHmac } from "crypto";
 
 type ManifestPathResolutionInput = {
   manifestPath: string | null | undefined;
@@ -111,10 +111,6 @@ export function resolveManifestPath(
   return reject("Missing HLS manifest configuration for this screening.");
 }
 
-function toBase64UrlSha256(content: string): string {
-  return createHash("sha256").update(content, "utf8").digest("base64url");
-}
-
 function ensureDirectoryTokenPath(manifestPath: string): string {
   const lastSlashIndex = manifestPath.lastIndexOf("/");
   if (lastSlashIndex <= 0) {
@@ -139,6 +135,12 @@ type SignManifestInput = {
   nowUnixMs?: number;
 };
 
+/**
+ * Signs the film's folder and puts the signature into the path. Players resolve
+ * the addresses in a playlist against its own address, so every part inherits
+ * the signature. Apple's player can't add one, and a query is not inherited.
+ * https://bunny.net/docs/cdn/security/token-authentication/advanced.md
+ */
 export function createSignedBunnyManifestUrl({
   cdnBaseUrl,
   manifestPath,
@@ -151,15 +153,11 @@ export function createSignedBunnyManifestUrl({
     throw new Error(validated.error);
   }
 
-  const base = cdnBaseUrl.replace(/\/+$/, "");
+  const { origin } = new URL(cdnBaseUrl);
   const expires = Math.floor(nowUnixMs / 1000) + Math.max(60, expiresInSeconds);
   const tokenPath = ensureDirectoryTokenPath(validated.manifestPath);
-  const signedParameters = `token_path=${tokenPath}`;
-  const signatureInput = `${tokenKey}${tokenPath}${expires}${signedParameters}`;
-  const token = toBase64UrlSha256(signatureInput);
-  const finalUrl = new URL(`${base}${validated.manifestPath}`);
-  finalUrl.searchParams.set("token", token);
-  finalUrl.searchParams.set("expires", String(expires));
-  finalUrl.searchParams.set("token_path", tokenPath);
-  return finalUrl.toString();
+  const signature = createHmac("sha256", tokenKey)
+    .update(`${tokenPath}${expires}token_path=${tokenPath}`, "utf8")
+    .digest("base64url");
+  return `${origin}/bcdn_token=HS256-${signature}&token_path=${encodeURIComponent(tokenPath)}&expires=${expires}${validated.manifestPath}`;
 }

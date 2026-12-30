@@ -4,7 +4,7 @@ This build implements:
 - invite-code room access
 - host passphrase controls
 - HLS playback with native Safari support + `hls.js` fallback
-- Bunny CDN advanced token signing (server-side only)
+- Bunny CDN advanced token signing (server-side only, in the path of the link so that Safari can play it)
 - custom video controls, iOS priming flow, and reconnect-safe resync
 - 5-phase room flow (`WAITING`, `LIVE`, `SILENCE`, `DISCUSSION`, `CLOSED`)
 - persisted chat archive (`room_messages`)
@@ -98,6 +98,10 @@ ffmpeg and the silent browser for the playback check are taken from the system o
 - byte-range requests enabled
 - CORS allows your Vercel origin(s), for `.m3u8`, `.ts` and `.vtt`
 - CDN caching enabled for segments and playlists
+- Security > Token Authentication: on. Its key is `BUNNY_TOKEN_AUTH_KEY`.
+- Security > Token IP Validation: off. The links are not tied to an IP address.
+- Security > Block Direct URL File Access: off. Players may ask without a referrer.
+- playlists name their parts with relative addresses, which inherit the signature
 
 5. Start development server:
 ```bash
@@ -125,6 +129,7 @@ http://localhost:3000/premiere/demo
 - `pnpm test:hls:unit`
 - `pnpm kino:prepare <film> "<showtime>"`
 - `pnpm test:kino`
+- `pnpm test:safari`: plays a generated film in the site, in WebKit and Chromium, from a stand-in with Bunny's token rules (nix, or ffmpeg and Playwright's browsers; no sound)
 - `pnpm start`
 - `pnpm test:hls:url -- --url "<manifest-url>"`
 - `pnpm test:hls:bunny -- --room demo`
@@ -187,7 +192,7 @@ Behavior highlights:
 - room E2E canonical origin is `http://localhost:3100` (or `HLS_TEST_BASE_URL`)
 - strict token guard fails if unsigned URLs are public (`2xx`) or redirect (`3xx`)
 - retry is one time only and only for timeout/network/5xx classes in Bunny smoke mode
-- all test diagnostics redact auth query params (`token`, `bcdn_token`, `expires`, `token_path`)
+- all test diagnostics redact auth params (`token`, `bcdn_token`, `expires`, `token_path`), in the query and in the path
 - full suite requires Bunny CORS to allow both `http://localhost:4173` and `http://localhost:3100`
 - if room Chromium E2E fails with `MEDIA_ERR_SRC_NOT_SUPPORTED` and video source points to `.m3u8`, treat it as engine-selection/native-path regression before CORS triage
 

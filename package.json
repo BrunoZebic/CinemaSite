@@ -18,6 +18,7 @@
     "test:hls:phase": "tsx scripts/hls/runRoomE2E.ts --spec tests/hls/phase-transition-ui.spec.ts",
     "test:hls:print-url": "tsx scripts/hls/printSignedUrl.ts",
     "test:kino": "tsx --test tests/kino/*.test.ts",
+    "test:safari": "tsx --test tests/safari/*.test.ts",
     "kino:prepare": "tsx scripts/kino/prepareMovie.ts",
     "playwright:install": "playwright install chromium"
   },

@@ -52,7 +52,7 @@ export async function run(
   }
 }
 
-const NIX_FLAGS = ["--extra-experimental-features", "nix-command flakes"];
+export const NIX_FLAGS = ["--extra-experimental-features", "nix-command flakes"];
 
 async function hasCommand(name: string): Promise<boolean> {
   return run("sh", ["-c", `command -v ${name}`]).then(

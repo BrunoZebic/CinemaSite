@@ -39,8 +39,19 @@ function tryParseUrl(url: string): URL | null {
   }
 }
 
+// Bunny's path form: https://host/bcdn_token=...&token_path=...&expires=.../film
+const PATH_TOKEN_PATTERN = /\/bcdn_token=[^/\s"'<>?#]*/gi;
+// The same link encoded inside another one. Where it ends is not clear.
+const ENCODED_PATH_TOKEN_PATTERN = /bcdn_token%(?:25)*3D[^\s"'<>]*/gi;
+
+function redactPathTokens(text: string): string {
+  return text
+    .replace(PATH_TOKEN_PATTERN, "/bcdn_token=REDACTED")
+    .replace(ENCODED_PATH_TOKEN_PATTERN, "bcdn_token%3DREDACTED");
+}
+
 export function stripAuthParams(url: string, authKeys: Set<string>): string {
-  const parsed = tryParseUrl(url);
+  const parsed = tryParseUrl(url.replace(PATH_TOKEN_PATTERN, ""));
   if (!parsed) {
     return url;
   }
@@ -55,9 +66,10 @@ export function stripAuthParams(url: string, authKeys: Set<string>): string {
 }
 
 export function redactUrl(url: string, authKeys: Set<string>): string {
-  const parsed = tryParseUrl(url);
+  const safeUrl = redactPathTokens(url);
+  const parsed = tryParseUrl(safeUrl);
   if (!parsed) {
-    return url;
+    return safeUrl;
   }
 
   for (const key of [...parsed.searchParams.keys()]) {
@@ -71,7 +83,9 @@ export function redactUrl(url: string, authKeys: Set<string>): string {
 const URL_PATTERN = /https?:\/\/[^\s"'<>]+/gi;
 
 export function redactText(text: string, authKeys: Set<string>): string {
-  return text.replace(URL_PATTERN, (match) => redactUrl(match, authKeys));
+  return redactPathTokens(text).replace(URL_PATTERN, (match) =>
+    redactUrl(match, authKeys),
+  );
 }
 
 export function redactUnknown(value: unknown, authKeys: Set<string>): unknown {

@@ -5,6 +5,7 @@ import {
   redactText,
   redactUnknown,
   redactUrl,
+  stripAuthParams,
 } from "../../../scripts/hls/redact";
 
 test("redactUrl masks known auth query params and preserves others", () => {
@@ -61,4 +62,30 @@ test("redactUnknown recursively redacts nested diagnostics payloads", () => {
   assert.match(redacted.requestFailures.lastUrl, /expires=REDACTED/);
   assert.match(redacted.requestFailures.lastUrl, /token_path=REDACTED/);
   assert.match(redacted.note, /token=REDACTED/);
+});
+
+test("a signature in the path is masked in links, text and encoded links", () => {
+  const authKeys = buildAuthKeySet(null);
+  const signature =
+    "bcdn_token=HS256-s3cr_et-&token_path=%2Fscreenings%2Fdemo%2F&expires=1800000000";
+  const link = `https://zone.b-cdn.net/${signature}/screenings/demo/high/seg_00000.ts`;
+
+  assert.equal(
+    redactUrl(link, authKeys),
+    "https://zone.b-cdn.net/bcdn_token=REDACTED/screenings/demo/high/seg_00000.ts",
+  );
+  assert.equal(
+    stripAuthParams(link, authKeys),
+    "https://zone.b-cdn.net/screenings/demo/high/seg_00000.ts",
+  );
+  for (const text of [
+    `GET ${link} failed`,
+    `GET /${signature}/screenings/demo/master.m3u8 failed`,
+    `http://localhost:4173/player.html?src=${encodeURIComponent(link)}&auth_keys=`,
+    `src=${encodeURIComponent(encodeURIComponent(link))}`,
+  ]) {
+    const redacted = redactText(text, authKeys);
+    assert.doesNotMatch(redacted, /s3cr_et|1800000000/);
+    assert.match(redacted, /REDACTED/);
+  }
 });

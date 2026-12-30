@@ -5,6 +5,7 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { createSignedBunnyManifestUrl } from "@/lib/video/bunnyToken";
+import { buildAuthKeySet, stripAuthParams } from "../hls/redact";
 import { CONTENT_TYPES, type LocalFile } from "./bunnyStorage";
 import { KinoError } from "./errors";
 import type { Keys } from "./keys";
@@ -16,23 +17,19 @@ const TOKEN_LIFETIME_SEC = 3600;
 
 /** Fetches files of one film from the CDN the way the player does. */
 export function createCdnReader(keys: Keys, manifestPath: string) {
-  const directory = path.posix.dirname(manifestPath);
-
   async function get(
     remotePath: string,
     { signed = true }: { signed?: boolean } = {},
   ): Promise<Response> {
-    const url = new URL(`${keys.BUNNY_CDN_BASE_URL}${directory}/${remotePath}`);
-    if (signed) {
-      url.search = new URL(
-        createSignedBunnyManifestUrl({
+    const manifestUrl = signed
+      ? createSignedBunnyManifestUrl({
           cdnBaseUrl: keys.BUNNY_CDN_BASE_URL,
           manifestPath,
           tokenKey: keys.BUNNY_TOKEN_AUTH_KEY,
           expiresInSeconds: TOKEN_LIFETIME_SEC,
-        }),
-      ).search;
-    }
+        })
+      : `${keys.BUNNY_CDN_BASE_URL}${manifestPath}`;
+    const url = new URL(remotePath, manifestUrl);
     try {
       return await fetch(url, {
         headers: { Origin: keys.KINO_SITE_URL },
@@ -59,7 +56,7 @@ export async function checkCdnFile(
   const signed = await cdn.get(file.remotePath);
   if (signed.status === 403 || signed.status === 401) {
     throw new KinoError(
-      "The Bunny CDN refused a signed link. BUNNY_TOKEN_AUTH_KEY must be the key of this pull zone.",
+      "The Bunny CDN refused a signed link. BUNNY_TOKEN_AUTH_KEY must be the key of this pull zone, and in its Security settings \"Token IP Validation\" and \"Block Direct URL File Access\" must be off.",
     );
   }
   if (signed.status === 404) {
@@ -267,6 +264,42 @@ type SiteBootstrap = {
   playbackConfigError: string | null;
 };
 
+/** The addresses in a playlist, exactly as an HLS player resolves them. */
+export function playlistAddresses(url: string, text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) =>
+      line.startsWith("#") ? line.match(/URI="([^"]+)"/)?.[1] : line.trim(),
+    )
+    .filter((address): address is string => Boolean(address))
+    .map((address) => new URL(address, url).toString());
+}
+
+/**
+ * Follows a film link like Apple's own player, which asks for each address as
+ * written and never adds a signature: every playlist, and its first piece.
+ */
+async function isPlayableAsWritten(
+  masterUrl: string,
+  masterText: string,
+  ask: (url: string) => Promise<Response>,
+): Promise<boolean> {
+  for (const playlistUrl of playlistAddresses(masterUrl, masterText)) {
+    const playlist = await ask(playlistUrl);
+    if (!playlist.ok) {
+      await playlist.body?.cancel();
+      return false;
+    }
+    const [firstPiece] = playlistAddresses(playlistUrl, await playlist.text());
+    const piece = firstPiece ? await ask(firstPiece) : null;
+    await piece?.body?.cancel();
+    if (!piece?.ok) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Enters the room on the live site like a guest and looks at what it gets. */
 export async function checkSite(
   keys: Keys,
@@ -316,7 +349,8 @@ export async function checkSite(
   }
   if (
     !room.finalManifestUrl ||
-    new URL(room.finalManifestUrl).pathname !== selection.manifestPath
+    new URL(stripAuthParams(room.finalManifestUrl, buildAuthKeySet()))
+      .pathname !== selection.manifestPath
   ) {
     throw new KinoError(
       `The film is selected, but the site can't hand it out: ${room.playbackConfigError ?? "wrong film link"}. Check the Bunny settings in Vercel.`,
@@ -328,18 +362,11 @@ export async function checkSite(
       "The film is selected, but Bunny refuses the site's film link. The Bunny settings in Vercel differ from the keys file.",
     );
   }
-  await master.body?.cancel();
-
   const lines = ["The site lets a guest in and hands out this film."];
-  // Apple's own player asks for the parts without repeating the signature.
-  const part = await ask(
-    new URL("high/index.m3u8", room.finalManifestUrl).toString(),
+  lines.push(
+    (await isPlayableAsWritten(room.finalManifestUrl, await master.text(), ask))
+      ? "Its link also covers picture, sound and subtitles the way Safari on iPhone, iPad and Mac asks for them."
+      : "NOTE: Safari, including on iPhone and iPad, can't play it: the site's link does not carry over to the parts of the film. The site probably runs an older version; deploy the current one.",
   );
-  await part.body?.cancel();
-  if (!part.ok) {
-    lines.push(
-      "NOTE: Safari, including on iPhone and iPad, probably can't play it: the site's link does not carry over to the parts of the film there. Use Chrome, Edge or Firefox on a computer or Android.",
-    );
-  }
   return lines;
 }
